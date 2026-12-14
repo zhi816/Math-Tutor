@@ -215,10 +215,8 @@ textarea::placeholder{color:var(--faint)}
 .sw:checked::after{transform:translateX(18px)}
 .sw:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
-/* 講法選單：從輸入列往上長出來 */
-.menu{position:absolute;left:4px;bottom:calc(100% + 8px);z-index:4;width:min(320px,calc(100vw - 32px));background:var(--raise);border:.5px solid var(--rule);border-radius:18px;box-shadow:0 12px 40px rgba(10,12,16,.18),0 2px 6px rgba(10,12,16,.06);padding:6px;transform-origin:16px 100%}
-@media (prefers-reduced-motion:no-preference){.menu:not([hidden]){animation:pop .18s var(--ease)}}
-@keyframes pop{from{opacity:0;transform:scale(.96) translateY(4px)}}
+/* 講法選單：底部面板，和其他面板同一種 */
+.mpb{padding:0 10px max(14px,env(safe-area-inset-bottom))!important}
 .mi{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:4px 10px;width:100%;min-height:52px;padding:7px 12px;border:0;border-radius:12px;background:none;text-align:left}
 .mi:active{background:var(--fill)}
 @media (hover:hover){.mi:hover{background:var(--fill)}}
@@ -262,11 +260,11 @@ textarea::placeholder{color:var(--faint)}
 .del.arm{color:var(--red);font-weight:600}
 .sheet{position:fixed;inset:0;z-index:6;display:none}
 .sheet.open{display:block}
-.sheet .panel{position:absolute;left:0;right:0;bottom:0;max-height:90vh;background:var(--sheet);border-radius:20px 20px 0 0;display:flex;flex-direction:column;max-width:680px;margin:0 auto;box-shadow:0 -8px 40px rgba(0,0,0,.14)}
+.sheet .panel{position:absolute;left:0;right:0;bottom:0;max-height:calc(100dvh - 16px);transition:transform .25s var(--ease);background:var(--sheet);border-radius:20px 20px 0 0;display:flex;flex-direction:column;max-width:680px;margin:0 auto;box-shadow:0 -8px 40px rgba(0,0,0,.14)}
 @media (prefers-reduced-motion:no-preference){.sheet.open .panel{animation:rise .3s var(--ease)}.sheet.open .shade{animation:fade .25s}}
 @keyframes rise{from{transform:translateY(100%)}}
-.sheet .panel::before{content:"";width:36px;height:5px;border-radius:3px;background:var(--rule);margin:7px auto 0;flex:none}
-.sheet .ph{display:flex;align-items:center;gap:8px;padding:2px 6px 6px 20px}
+.sheet .panel::before{touch-action:none;content:"";width:36px;height:5px;border-radius:3px;background:var(--rule);margin:7px auto 0;flex:none}
+.sheet .ph{touch-action:none;display:flex;align-items:center;gap:8px;padding:2px 6px 6px 20px}
 .sheet .ph h2{flex:1;margin:0;font-size:17px;font-weight:600}
 .sheet .pb{overflow-y:auto;padding:4px 20px max(20px,env(safe-area-inset-bottom))}
 .sheet label.f{display:block;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.03em;margin:16px 0 6px}
@@ -363,14 +361,6 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
  <div class="composer" id="composer">
   <div class="toast" id="status" role="status" aria-live="polite"></div>
   <div class="cwrap">
-   <div class="menu" id="modeMenu" role="menu" aria-label="講法" hidden>
-    <button class="mi" role="menuitemradio" data-mode="deep" aria-checked="true"><b>深入</b><small>背景、符號、每一步的理由都講</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
-    <button class="mi" role="menuitemradio" data-mode="concept" aria-checked="false"><b>觀念＋驗算</b><small>抓住核心想法，數值自動對答案</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
-    <button class="mi" role="menuitemradio" data-mode="student" aria-checked="false"><b>學生答案</b><small>關鍵步驟加答案，可以直接寫上作業</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
-    <hr>
-    <label class="mrow"><span class="grow">難題模式<small>用比較強的模型，慢一點</small></span><input type="checkbox" class="sw" id="hard" role="switch"></label>
-    <button class="mrow" data-act="courses" id="crsBtn"><span class="grow">記號</span><span class="v" id="crsName">一般</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
-   </div>
    <div class="extra" id="extraTop"><div class="quote" id="quote" hidden><span id="quoteTxt"></span><button class="x" id="quoteX" aria-label="取消引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="chips" id="chips" hidden><button data-q="這一步怎麼來的？請把被省略的代數細節一行一行攤開，每個等號都寫理由。">拆得更細</button><button data-q="這一步可以用很簡單的數字代進去示範一次嗎？">代數字示範</button><button data-q="這一步裡的每個符號分別是什麼意思？別的課本會怎麼寫？">符號意思</button><button data-q="為什麼這裡可以這樣做？需要什麼條件？">為什麼可以</button></div><div class="files" id="files" hidden></div></div>
    <div class="bar">
     <label class="icon" id="attBtn" aria-label="附上照片或檔案"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><input type="file" id="file" multiple hidden></label>
@@ -381,6 +371,19 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
    </div>
   </div>
  </div>
+</div>
+
+<div class="sheet" id="modeSheet" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
+ <div class="shade" data-close="mode"></div>
+ <div class="panel"><div class="ph"><h2 id="modeTitle">講法</h2><button class="icon" data-close="mode" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="pb mpb" id="modeMenu" role="menu" aria-label="講法">
+    <button class="mi" role="menuitemradio" data-mode="deep" aria-checked="true"><b>深入</b><small>背景、符號、每一步的理由都講</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
+    <button class="mi" role="menuitemradio" data-mode="concept" aria-checked="false"><b>觀念＋驗算</b><small>抓住核心想法，數值自動對答案</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
+    <button class="mi" role="menuitemradio" data-mode="student" aria-checked="false"><b>學生答案</b><small>關鍵步驟加答案，可以直接寫上作業</small><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i></button>
+    <hr>
+    <label class="mrow"><span class="grow">難題模式<small>用比較強的模型，慢一點</small></span><input type="checkbox" class="sw" id="hard" role="switch"></label>
+    <button class="mrow" data-act="courses" id="crsBtn"><span class="grow">記號</span><span class="v" id="crsName">一般</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+ </div></div>
 </div>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -672,23 +675,38 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
   const hasDraft = () => box.value.trim() || S.files.length || S.quote;
   const syncReady = () => composer.classList.toggle('ready', !!hasDraft());
   const openComposer = () => { composer.classList.add('open'); syncReady(); };
-  const menuOpen = () => !$('modeMenu').hidden;
+  const menuOpen = () => $('modeSheet').classList.contains('open');
   function maybeClose() { syncReady(); if (!hasDraft() && !menuOpen() && !composer.contains(document.activeElement)) composer.classList.remove('open'); }
   function toggleMenu(show) {
-    const m = $('modeMenu'); show = show ?? m.hidden;
-    m.hidden = !show; $('modeBtn').setAttribute('aria-expanded', String(show));
-    if (show) openComposer(); else setTimeout(maybeClose, 0);
+    show = show ?? !menuOpen();
+    $('modeSheet').classList.toggle('open', show); $('modeBtn').setAttribute('aria-expanded', String(show));
+    if (show) { openComposer(); if (document.activeElement === box) box.blur(); fitSheets(); }
+    else setTimeout(maybeClose, 0);
   }
-  $('modeBtn').addEventListener('mousedown', e => e.preventDefault());
   $('modeBtn').addEventListener('click', () => toggleMenu());
-  $('modeMenu').addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
   $('modeMenu').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]'); if (!b) return;
     setMode(b.dataset.mode); toggleMenu(false);
-    if (window.matchMedia?.('(pointer: fine)').matches || hasDraft()) box.focus();
+    if (hasDraft()) box.focus();
   });
+  /* 面板一律貼著「看得到的畫面」底部：鍵盤開著也不會跑出畫面 */
+  function fitSheets() {
+    const vv = window.visualViewport; if (!vv) return;
+    const gap = Math.max(0, innerHeight - (vv.height + vv.offsetTop));
+    document.querySelectorAll('.sheet .panel').forEach(pn => { pn.style.bottom = gap + 'px'; pn.style.maxHeight = Math.max(220, vv.height - 16) + 'px'; });
+  }
+  window.visualViewport?.addEventListener('resize', fitSheets);
+  window.visualViewport?.addEventListener('scroll', fitSheets);
+  /* 往下滑關閉：抓面板頂端（把手或標題列）往下拉超過 70px */
+  function swipeable(sheetEl, close) {
+    const pn = sheetEl.querySelector('.panel'); let y0 = null, dy = 0;
+    pn.addEventListener('pointerdown', e => { if (e.target.closest('.pb,button,input,select,textarea')) return; y0 = e.clientY; dy = 0; pn.setPointerCapture?.(e.pointerId); pn.style.transition = 'none'; });
+    pn.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); pn.style.transform = `translateY(${dy}px)`; });
+    const end = () => { if (y0 == null) return; y0 = null; pn.style.transition = ''; pn.style.transform = ''; if (dy > 70) close(); };
+    pn.addEventListener('pointerup', end); pn.addEventListener('pointercancel', end);
+  }
   $('hard').addEventListener('change', () => { $('hardLbl').hidden = !$('hard').checked; });
-  document.addEventListener('pointerdown', e => { if (menuOpen() && !e.target.closest('#modeMenu,#modeBtn')) toggleMenu(false); });
+
   composer.addEventListener('focusin', openComposer);
   composer.addEventListener('focusout', () => setTimeout(maybeClose, 150));
   const grow = () => { box.style.height = '44px'; box.style.height = Math.min(box.scrollHeight, innerHeight * 0.38) + 'px'; syncReady(); };
@@ -1206,13 +1224,14 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
   }
 
   /* ================= 面板與選單 ================= */
-  function openSheet(title, fill) { $('sheetTitle').textContent = title; const b = $('sheetBody'); b.onclick = null; b.textContent = ''; $('sheet').classList.add('open'); fill(b); }
+  function openSheet(title, fill) { $('sheetTitle').textContent = title; const b = $('sheetBody'); b.onclick = null; b.textContent = ''; $('sheet').classList.add('open'); fitSheets(); fill(b); }
   const closeSheet = () => $('sheet').classList.remove('open');
+  swipeable($('sheet'), closeSheet); swipeable($('modeSheet'), () => toggleMenu(false));
   const openDrawer = () => { renderList(); $('drawer').classList.add('open'); };
   const closeDrawer = () => $('drawer').classList.remove('open');
   $('menuBtn').onclick = openDrawer;
   document.addEventListener('click', e => {
-    const c = e.target.closest('[data-close]'); if (c) { c.dataset.close === 'drawer' ? closeDrawer() : closeSheet(); return; }
+    const c = e.target.closest('[data-close]'); if (c) { const k = c.dataset.close; k === 'drawer' ? closeDrawer() : k === 'mode' ? toggleMenu(false) : closeSheet(); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act; closeDrawer(); if (menuOpen()) toggleMenu(false);
     if (act === 'new') startNew();
@@ -1221,7 +1240,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     else if (act === 'profile') openProfile();
     else if (act === 'exportChat') { if (S.cur.msgs.some(m => m.r === 'a' && m.c.trim())) openExport(); else setStatus('這段對話還沒有內容可以匯出。'); }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeDrawer(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeDrawer(); if (menuOpen()) toggleMenu(false); } });
   function startNew() { if (S.busy) return; S.cur = newChat(); clearQuote(); S.files = []; renderFiles(); setMode('deep'); renderAll(); updateCrs(); }
 
   /* ================= 保存 ================= */
