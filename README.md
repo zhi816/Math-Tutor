@@ -49,7 +49,7 @@ math-tutor/                               （倉庫根目錄）
 - **複習卡**：你按過「問這一步」「拆先備」的步驟會變成複習卡，並統計最常卡的步驟類型；之後的講解會在那些類型多拆一層。
 - **互動圖**：適合畫圖的步驟會附可拖曳的點和滑桿。
 - **匯出**：每題或整段對話匯出成 Markdown（複製、下載），或存成 Claude 文件。
-- **介面**：照 Anthropic 開源的 [frontend-design skill](https://github.com/anthropics/skills/tree/main/skills/frontend-design) 的流程設計，主題是「攤開的演算筆記」。輸入列平常縮成一條，點下去才展開模式和附件；往下捲時上方列會縮小，讓對話佔滿畫面。
+- **介面**：照 Anthropic 開源的 [frontend-design skill](https://github.com/anthropics/skills/tree/main/skills/frontend-design) 的流程設計，主題是「方格計算紙加一支螢光筆」：介面只用灰階，唯一的顏色是螢光黃，只畫在答案和現在這一題；推導步驟串在一條細線上，答案框右下角有 ∎。輸入列平常縮成一條藥丸，點下去才長出第二排（附件、講法、送出）；講法、難題模式和記號都收在同一個選單裡。往下捲時上方列會縮小，讓對話佔滿畫面。提示訊息只在需要時浮出幾秒。
 - 對話、記號表、研究方向、複習卡都存在你自己的私人空間；「難題模式」用比較強的模型，比較慢。
 
 它透過 Claude 頁面的功能呼叫 Claude，會用到你的 Claude 方案用量。只能在 Claude 裡打開，下載下來直接用瀏覽器開不能提問。
