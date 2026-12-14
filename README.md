@@ -22,7 +22,7 @@ math-tutor/                               （倉庫根目錄）
 │   ├── algebra-pitfalls.md               代數陷阱清單：通用代數、求和、微積分、線代、機率、不等式，加上 ML、RL、統計、證明小節
 │   └── visualization-template.html       可視化模板（單檔、免建置、KaTeX + SVG + 滑桿）
 ├── prompts/
-│   └── condensed-system-prompt.md        濃縮版提示詞（約 900 字），貼進聊天 app 用
+│   └── condensed-system-prompt.md        濃縮版提示詞（約 500 字），貼進聊天 app 用
 ├── adapters/
 │   ├── AGENTS.md                         給讀 AGENTS.md 的 agent（Codex、Cursor 等）
 │   └── GEMINI.md                         給 Gemini CLI
