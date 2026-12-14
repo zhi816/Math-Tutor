@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Softmax 交叉熵的梯度</title>
+<meta name="claude:search" content="互動數學講解：拖動三個類別的 logit 滑桿，看 softmax 機率、交叉熵損失和梯度 p − y 即時變化，並能走一步梯度下降。下方把推導拆成每一步先想再揭曉，每個等號標出用了哪條代數規則，最後有換你算的練習和找出第一個錯誤的檢查題。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#ffffff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#585d64,#9ba1a8);--line:light-dark(#cfd2d6,#30343a);--acc:#ff4f00;--ok:light-dark(#0a7a45,#46c486);--bad:light-dark(#c4161c,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font:900 clamp(32px,6.5vw,52px)/1.05 Geist,"Noto Sans TC",sans-serif;margin:0 0 10px;letter-spacing:-0.01em}
+h2{font:700 clamp(22px,3.5vw,28px)/1.2 Geist,"Noto Sans TC",sans-serif;margin:0 0 8px}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:6px 0;max-width:68ch}
+.lead{font-size:17px;color:var(--mute)}
+nav.scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-top:14px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;background:var(--panel)}
+.inst{background:var(--panel);border-radius:18px;padding:clamp(14px,3vw,24px);margin-top:18px;box-shadow:0 1px 0 var(--line)}
+.read{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:6px}
+.big{font:700 clamp(40px,9vw,64px)/1 Geist,sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
+.read small{color:var(--mute);font-size:14px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.name{font-weight:700;font-size:18px;grid-row:span 3;align-self:center}
+.name label{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:500;color:var(--mute);margin-top:4px;cursor:pointer}
+.name input{width:18px;height:18px;accent-color:var(--acc)}
+.zl{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.zl output{font:500 15px Geist,sans-serif;color:var(--ink);min-width:5ch;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;height:44px;accent-color:var(--ink)}
+.track{position:relative;height:26px;background:light-dark(#eceef0,#26292d);border-radius:6px;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px 0 0 6px}
+.tgt{position:absolute;top:0;bottom:0;right:0;width:4px;background:var(--acc)}
+.pv{position:absolute;left:8px;top:2px;font:500 14px Geist,sans-serif;mix-blend-mode:difference;color:#fff}
+.g{font-size:15px;font-variant-numeric:tabular-nums}
+.g b{font-family:Geist,sans-serif}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.story{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:16px}
+.story div{background:var(--panel);border-radius:14px;padding:14px 16px}
+.story b{color:var(--acc)}
+.step{background:var(--panel);border-radius:16px;padding:clamp(14px,3vw,22px);margin:14px 0}
+.ask{border-left:4px solid var(--acc);padding:6px 12px;margin:10px 0;background:light-dark(#fff4ee,#2a1d16);border-radius:0 8px 8px 0}
+.ln{margin:12px 0;padding-top:6px;border-top:1px dashed var(--line)}
+.tex{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.why{color:var(--mute);font-size:15px}
+.why::before{content:"理由　";color:var(--acc);font-weight:700}
+.hidden{display:none}
+.prac{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.prac .step{margin:0}
+.ans{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.ans input{font:16px Geist,sans-serif;width:9em;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.fb{margin-top:8px;font-size:15px}
+.hint{margin-top:8px;font-size:15px;padding:8px 10px;background:light-dark(#f2f3f5,#25282c);border-radius:8px}
+ol.chk{list-style:none;padding:0;margin:10px 0;counter-reset:c}
+ol.chk li{counter-increment:c;display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:center;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer;min-height:52px;padding:4px 8px;background:var(--bg)}
+ol.chk li::before{content:counter(c);font:700 18px Geist,sans-serif;color:var(--mute)}
+ol.chk li.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+footer{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .25s}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Softmax 交叉熵的梯度，為什麼剛好是 p − y</h1>
+  <p class="lead">把 softmax 想成一場投票：logit 是每個候選人的聲量，指數把聲量放大成票數，除以總票數就是得票率。交叉熵的梯度只問一件事：你預測的得票率，和真正的結果差多少。拖動聲量，或按「走一步梯度下降」，看模型怎麼被推回正確答案。</p>
+  <nav class="scroll" aria-label="章節">
+   <a href="#lab">互動圖</a><a href="#s1">推導</a><a href="#alt">另一條路</a><a href="#try">換你算</a><a href="#find">找出錯的那行</a>
+  </nav>
+
+  <section class="inst" id="lab" aria-label="互動圖">
+   <div class="read">
+    <div><small>交叉熵損失 L = −ln p<sub>正確</sub></small><div class="big" id="loss"></div></div>
+    <div><small>梯度各分量加總</small><div id="gsum" style="font:500 22px Geist,sans-serif"></div></div>
+   </div>
+   <div id="rows"></div>
+   <div class="btns">
+    <button class="go" id="stepBtn">走一步梯度下降（α = 1）</button>
+    <button id="resetBtn">重設</button>
+   </div>
+   <p class="why" style="margin-top:10px">黑色長條是預測機率 p，橘線是正確答案的位置 y。綠色代表梯度為負，梯度下降會把這個 logit 往上拉；紅色代表往下壓。</p>
+  </section>
+
+  <div class="story">
+   <div><b>直覺</b>　正確類別的梯度是 p − 1，永遠 ≤ 0，所以它的聲量一定被往上拉；其他類別的梯度是 p，永遠 ≥ 0，所以一定被往下壓。猜得越離譜，推得越用力。</div>
+   <div><b>比喻失效的地方</b>　投票裡票數不會是負的，但 logit 可以是任何實數；而且所有 logit 一起加同一個數，得票率完全不變，這點真實選舉沒有對應。</div>
+  </div>
+ </div>
+</header>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap" id="steps"></div>
+</section>
+
+<section class="band" style="padding-top:0" id="try">
+ <div class="wrap">
+  <h2>換你算</h2>
+  <p>固定一組數字：z = (貓 1, 狗 0, 鳥 −1)，正確答案是狗。答案打四位小數，卡住就一階一階拿提示。</p>
+  <div class="prac" id="prac"></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0" id="find">
+ <div class="wrap">
+  <div class="step">
+   <h2>找出第一個錯的那行</h2>
+   <p>這是家教的「檢查我這一步」模式：只找第一個錯，後面不改。點你認為第一個出錯的那一行。</p>
+   <ol class="chk" id="chk"></ol>
+   <div class="fb" id="chkfb" aria-live="polite"></div>
+  </div>
+  <footer>
+   <p>這頁示範的教法：先問再揭曉、每個等號附理由、換你算時一階一階給提示、檢查時只指出第一個錯。同樣的格式可以套到任何數學主題。</p>
+  </footer>
+ </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+  const NAMES = ['貓', '狗', '鳥'];
+  const START = { z: [2, 0.5, -1], c: 1 };
+  const S = { z: START.z.slice(), c: START.c };
+  const shown = {};
+  const f = (x, d = 4) => {
+    const v = +x.toFixed(d);
+    return (Object.is(v, -0) ? 0 : v).toString();
+  };
+  const sm = z => { const m = Math.max(...z); const e = z.map(v => Math.exp(v - m)); const s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  const tex = (el, s) => {
+    try { katex.render(s, el, { displayMode: true, throwOnError: false, strict: false }); }
+    catch (e) { el.textContent = s; }
+  };
+  const vec = a => `\\begin{pmatrix}${a.map(v => f(v)).join('\\\\')}\\end{pmatrix}`;
+
+  /* ---------- 互動圖 ---------- */
+  const rowsEl = document.getElementById('rows');
+  rowsEl.innerHTML = NAMES.map((n, k) => `
+    <div class="row">
+      <div class="name">${n}<label><input type="radio" name="truth" id="t${k}" value="${k}">正確答案</label></div>
+      <div class="zl">logit z<output id="zo${k}"></output><input type="range" id="z${k}" min="-4" max="4" step="0.1" aria-label="${n} 的 logit"></div>
+      <div class="track"><div class="fill" id="f${k}"></div><div class="tgt" id="y${k}"></div><span class="pv" id="pv${k}"></span></div>
+      <div class="g" id="g${k}"></div>
+    </div>`).join('');
+
+  function updateLab() {
+    const p = sm(S.z);
+    const g = p.map((v, k) => v - (k === S.c ? 1 : 0));
+    NAMES.forEach((n, k) => {
+      document.getElementById('z' + k).value = S.z[k];
+      document.getElementById('zo' + k).textContent = f(S.z[k], 2);
+      document.getElementById('t' + k).checked = k === S.c;
+      document.getElementById('f' + k).style.width = (p[k] * 100) + '%';
+      document.getElementById('y' + k).style.right = (k === S.c ? 0 : 'auto');
+      document.getElementById('y' + k).style.left = (k === S.c ? 'auto' : 0);
+      document.getElementById('pv' + k).textContent = 'p = ' + f(p[k], 3);
+      const el = document.getElementById('g' + k);
+      el.innerHTML = `梯度 p − y = <b>${f(g[k], 3)}</b>　<span class="${g[k] < 0 ? 'up' : 'down'}">${g[k] < 0 ? '↑ 往上拉' : '↓ 往下壓'}</span>`;
+    });
+    document.getElementById('loss').textContent = f(-Math.log(p[S.c]), 3);
+    document.getElementById('gsum').textContent = f(g.reduce((a, b) => a + b, 0), 6);
+    renderSteps();
+  }
+  NAMES.forEach((n, k) => {
+    document.getElementById('z' + k).addEventListener('input', e => { S.z[k] = +e.target.value; updateLab(); });
+    document.getElementById('t' + k).addEventListener('change', () => { S.c = k; updateLab(); });
+  });
+  document.getElementById('stepBtn').addEventListener('click', () => {
+    const p = sm(S.z);
+    S.z = S.z.map((v, k) => Math.max(-4, Math.min(4, +(v - (p[k] - (k === S.c ? 1 : 0))).toFixed(3))));
+    updateLab();
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => { S.z = START.z.slice(); S.c = START.c; updateLab(); });
+
+  /* ---------- 推導 ---------- */
+  const STEPS = [
+    { id: 's1', title: '1. 先寫下兩個定義', ask: '交叉熵裡的 y 是 one-hot（只有正確類別是 1）。那個求和最後會剩下幾項？', lines: [
+      { tex: () => 'p_k=\\frac{e^{z_k}}{\\sum_{j} e^{z_j}}', why: 'softmax 的定義：分母對所有類別加總，所以 p 加起來是 1' },
+      { tex: () => 'L=-\\sum_k y_k\\ln p_k', why: '交叉熵的定義' },
+      { tex: () => `L=-\\ln p_{\\text{${NAMES[S.c]}}}=-\\ln ${f(sm(S.z)[S.c])}=${f(-Math.log(sm(S.z)[S.c]))}`, why: 'y 只有正確類別是 1，其他項都乘到 0 消失了（代入上面互動圖現在的數字）' }
+    ]},
+    { id: 's2', title: '2. 先拆 ln，再求導', ask: 'ln 一個分數可以拆成什麼？分母那個「和」能不能再拆？', lines: [
+      { tex: () => '\\ln p_k = z_k-\\ln\\sum_j e^{z_j}', why: 'ln(a/b) = ln a − ln b，而 ln e^{z_k} = z_k。分母的和要整個留在 ln 裡，ln(a+b) 不能拆' },
+      { tex: () => 'L=-\\sum_k y_k\\Bigl(z_k-\\ln\\sum_j e^{z_j}\\Bigr)', why: '把上一行代回 L' },
+      { tex: () => 'L=-\\sum_k y_k z_k+\\sum_k y_k\\ln\\sum_j e^{z_j}', why: '把 −y_k 分配進括號：第二項是負乘負，變成正號' },
+      { tex: () => 'L=-\\sum_k y_k z_k+\\Bigl(\\sum_k y_k\\Bigr)\\ln\\sum_j e^{z_j}', why: 'ln Σ_j e^{z_j} 裡面沒有 k，所以能提到對 k 的求和外面' },
+      { tex: () => 'L=-\\sum_k y_k z_k+\\ln\\sum_j e^{z_j}', why: 'y 是機率分布，Σ_k y_k = 1。這一步最常被跳過，卻是整個化簡的關鍵' }
+    ]},
+    { id: 's3', title: '3. 對 z_i 微分', ask: '第一項 Σ_k y_k z_k 對 z_i 微分，求和裡有幾項會留下來？', lines: [
+      { tex: () => '\\frac{\\partial}{\\partial z_i}\\sum_k y_k z_k=\\sum_k y_k\\,\\delta_{ki}=y_i', why: 'z_k 對 z_i 的導數只有 k = i 時是 1（Kronecker delta），求和只剩一項' },
+      { tex: () => '\\frac{\\partial}{\\partial z_i}\\ln\\sum_j e^{z_j}=\\frac{1}{\\sum_j e^{z_j}}\\cdot e^{z_i}', why: '連鎖律：外層 ln u 的導數是 1/u，再乘內層 Σ_j e^{z_j} 對 z_i 的導數，只剩 j = i 那一項 e^{z_i}' },
+      { tex: () => '\\frac{e^{z_i}}{\\sum_j e^{z_j}}=p_i', why: '這正是 softmax 的定義' },
+      { tex: () => '\\boxed{\\frac{\\partial L}{\\partial z_i}=p_i-y_i}', why: '兩項合起來；第一項前面原本就有負號' },
+      { tex: () => { const p = sm(S.z); return `\\nabla_{\\mathbf z}L=${vec(p)}-${vec(p.map((v, k) => k === S.c ? 1 : 0))}=${vec(p.map((v, k) => v - (k === S.c ? 1 : 0)))}`; }, why: '代入互動圖現在的數字，跟上面每一列的梯度對照看看' }
+    ]},
+    { id: 'alt', title: '4. 另一條路：先算 softmax 的導數', ask: '用商的微分對 p_k 求導時，k = i 和 k ≠ i 的分子哪裡不一樣？', lines: [
+      { tex: () => 'k=i:\\;\\frac{\\partial p_i}{\\partial z_i}=\\frac{e^{z_i}\\sum_j e^{z_j}-e^{z_i}e^{z_i}}{\\bigl(\\sum_j e^{z_j}\\bigr)^2}=p_i-p_i^2', why: '商的微分 (u′v − uv′)/v²：分子 u = e^{z_i} 也跟著 z_i 變' },
+      { tex: () => 'k\\ne i:\\;\\frac{\\partial p_k}{\\partial z_i}=\\frac{0\\cdot\\sum_j e^{z_j}-e^{z_k}e^{z_i}}{\\bigl(\\sum_j e^{z_j}\\bigr)^2}=-p_k p_i', why: '分子 e^{z_k} 不含 z_i，導數是 0，只剩後半' },
+      { tex: () => '\\frac{\\partial p_k}{\\partial z_i}=p_k(\\delta_{ki}-p_i)', why: '兩種情況合成一個式子：k = i 時 δ = 1，否則 δ = 0' },
+      { tex: () => '\\frac{\\partial L}{\\partial z_i}=-\\sum_k\\frac{y_k}{p_k}\\,p_k(\\delta_{ki}-p_i)', why: 'L = −Σ y_k ln p_k，ln 的導數 1/p_k 再乘 ∂p_k/∂z_i（連鎖律）' },
+      { tex: () => '=-\\sum_k y_k\\delta_{ki}+p_i\\sum_k y_k=-y_i+p_i', why: 'p_k 約掉；把括號展開成兩個求和；p_i 不含 k 提出去；再用一次 Σ_k y_k = 1' }
+    ]},
+    { id: 's5', title: '5. 這個結果在說什麼', ask: '把梯度的三個分量加起來會是多少？為什麼？', lines: [
+      { tex: () => '\\sum_i\\frac{\\partial L}{\\partial z_i}=\\sum_i p_i-\\sum_i y_i=1-1=0', why: '兩個都是機率分布，各自加總為 1。互動圖右上角的「梯度各分量加總」一直是 0，就是這件事' },
+      { tex: () => 'z_i\\leftarrow z_i-\\alpha\\,(p_i-y_i)', why: '梯度下降：負號在更新式裡。正確類別 p − 1 < 0，所以 z 增加；其他類別 p > 0，所以 z 減少' },
+      { tex: () => '\\mathrm{softmax}(\\mathbf z+c\\mathbf 1)=\\mathrm{softmax}(\\mathbf z)', why: '分子分母同乘 e^{c}。梯度加總為 0 表示更新不會把所有 logit 一起往同一邊推，因為那個方向根本不改變輸出' }
+    ]}
+  ];
+  const stepsEl = document.getElementById('steps');
+  function renderSteps() {
+    stepsEl.innerHTML = STEPS.map((st, i) => {
+      const n = shown[i] || 0;
+      return `<article class="step" id="${st.id}">
+        <h2>${st.title}</h2>
+        <div class="ask"><b>先想想</b>　${st.ask}</div>
+        ${st.lines.map((l, j) => `<div class="ln ${j < n ? '' : 'hidden'}"><div class="tex" data-i="${i}" data-j="${j}"></div><div class="why">${l.why}</div></div>`).join('')}
+        <div class="btns"><button class="go" data-next="${i}" ${n >= st.lines.length ? 'disabled' : ''}>看下一行</button><button data-all="${i}">全部展開</button></div>
+      </article>`;
+    }).join('');
+    stepsEl.querySelectorAll('.ln:not(.hidden) .tex').forEach(el => tex(el, STEPS[el.dataset.i].lines[el.dataset.j].tex()));
+  }
+  stepsEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.next !== undefined) shown[b.dataset.next] = (shown[b.dataset.next] || 0) + 1;
+    if (b.dataset.all !== undefined) shown[b.dataset.all] = STEPS[b.dataset.all].lines.length;
+    renderSteps();
+  });
+
+  /* ---------- 換你算 ---------- */
+  const PZ = [1, 0, -1], PC = 1, PP = sm(PZ);
+  const PRAC = [
+    { q: '求 ∂L/∂z<sub>貓</sub>', ans: PP[0] - 0,
+      hints: ['貓是不是正確答案？那 y<sub>貓</sub> 是多少？', '先算 softmax 的分母 e¹ + e⁰ + e⁻¹，再算 p<sub>貓</sub>。', '答案的形式是 p<sub>貓</sub> − 0，只剩算出 p<sub>貓</sub>。'],
+      wrong: [[PP[0] - 1, '你用了 y<sub>貓</sub> = 1。正確答案是狗，貓的 y 是多少？'], [-PP[0], '數字的大小對了，但正負號反了。梯度是 p − y 還是 y − p？'], [Math.E, '這是 e^{z<sub>貓</sub>}，還沒除以分母。softmax 要把三個類別的指數加起來當分母。']] },
+    { q: '求 ∂L/∂z<sub>狗</sub>', ans: PP[1] - 1,
+      hints: ['狗是正確答案，y<sub>狗</sub> 是多少？', '先算 p<sub>狗</sub> = e⁰ ÷（e¹ + e⁰ + e⁻¹）。', '答案的形式是 p<sub>狗</sub> − 1，應該是個負數。'],
+      wrong: [[PP[1], '你算出了 p<sub>狗</sub>，但還沒減掉 y<sub>狗</sub>。'], [1 - PP[1], '大小對了，正負號反了。正確類別的梯度應該是正還是負？'], [-Math.log(PP[1]), '這是損失 L 本身，不是梯度。']] }
+  ];
+  const pracEl = document.getElementById('prac');
+  pracEl.innerHTML = PRAC.map((P, i) => `
+    <div class="step">
+      <h3>${P.q}</h3>
+      <div class="ans"><input id="a${i}" inputmode="decimal" placeholder="例如 0.1234" aria-label="${P.q.replace(/<[^>]+>/g, '')} 的答案"><button class="go" data-chk="${i}">檢查</button><button data-hint="${i}">給我提示</button></div>
+      <div class="fb" id="fb${i}" aria-live="polite"></div>
+      <div id="h${i}"></div>
+    </div>`).join('');
+  const hintN = PRAC.map(() => 0);
+  pracEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.hint !== undefined) {
+      const i = +b.dataset.hint, P = PRAC[i];
+      if (hintN[i] < P.hints.length) {
+        document.getElementById('h' + i).insertAdjacentHTML('beforeend', `<div class="hint">提示 ${hintN[i] + 1}：${P.hints[hintN[i]]}</div>`);
+        hintN[i]++;
+      }
+      if (hintN[i] >= P.hints.length) b.disabled = true;
+    }
+    if (b.dataset.chk !== undefined) {
+      const i = +b.dataset.chk, P = PRAC[i], fb = document.getElementById('fb' + i);
+      const raw = document.getElementById('a' + i).value.trim().replace('−', '-');
+      const v = parseFloat(raw);
+      if (!raw || isNaN(v)) { fb.textContent = '先打一個數字。'; fb.className = 'fb'; return; }
+      const near = x => Math.abs(v - x) < 6e-4;
+      if (near(P.ans)) { fb.innerHTML = '相符。請用一句話說出：這個數字的正負號告訴你梯度下降會怎麼推這個 logit？'; fb.className = 'fb up'; return; }
+      const w = P.wrong.find(([x]) => near(x));
+      fb.innerHTML = w ? '不符。' + w[1] : '不符。先檢查 softmax 的分母有沒有三項都加到，再檢查 y 是 0 還是 1。';
+      fb.className = 'fb down';
+    }
+  });
+
+  /* ---------- 找出錯的那行 ---------- */
+  const CHK = [
+    { t: 'L=-\\sum_k y_k\\ln p_k', fb: '這一行沒問題，是交叉熵的定義。再往下看。' },
+    { t: '=-\\sum_k y_k\\Bigl(z_k-\\ln\\sum_j e^{z_j}\\Bigr)', fb: '這一行沒問題，ln 拆分數拆得對。再往下看。' },
+    { t: '=-\\sum_k y_k z_k-\\sum_k y_k\\ln\\sum_j e^{z_j}', fb: '找到了，第一個錯在這一行。問你一個問題：把 −y_k 乘進括號後，第二項是「負乘負」，結果是什麼符號？改好之後，第 4 行會變成什麼？', ok: true },
+    { t: '\\frac{\\partial L}{\\partial z_i}=-y_i-p_i', fb: '這一行其實是從第 3 行「正確地」推出來的。錯誤在更前面，往上找。' }
+  ];
+  const chkEl = document.getElementById('chk'), chkFb = document.getElementById('chkfb');
+  chkEl.innerHTML = CHK.map((c, i) => `<li tabindex="0" role="button" data-i="${i}"><div class="tex" id="c${i}"></div></li>`).join('');
+  const pick = li => {
+    chkEl.querySelectorAll('li').forEach(x => x.classList.toggle('sel', x === li));
+    const c = CHK[li.dataset.i];
+    chkFb.textContent = c.fb; chkFb.className = 'fb ' + (c.ok ? 'up' : '');
+  };
+  chkEl.addEventListener('click', e => { const li = e.target.closest('li'); if (li) pick(li); });
+  chkEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li')) { e.preventDefault(); pick(e.target); } });
+
+  function boot() {
+    CHK.forEach((c, i) => tex(document.getElementById('c' + i), c.t));
+    updateLab();
+  }
+  window.katex ? boot() : addEventListener('load', boot);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!--
+  數學家教可視化模板（單檔、免建置、手機可用）
+
+  怎麼改成你的主題（只需要改 ★ 標記的三處）：
+  ★1 <title>、標題、一句話導讀
+  ★2 STEPS：推導的每一步。每一步有
+        ask  一句話說這一步在做什麼、為什麼要做
+        lines 一行一個等號：{ tex: 'LaTeX 字串', why: '這一步用了什麼規則' }
+     tex 可以是函式 (p) => `...`，p 是目前滑桿的值，數字會跟著滑桿更新。
+  ★3 draw()：互動圖。用目前的參數 p 畫 SVG。圖跟推導講同一件事。
+
+  原則：一頁一個想法；數字用平行例題，不用要評分作業的數字；每個等號都有理由。
+  KaTeX 從 cdnjs 載入（固定版本 0.16.9）；沒網路時公式會退回顯示原始 LaTeX。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>等比級數為什麼收斂</title>
+<meta name="claude:search" content="互動數學講解模板：上方是可拖動滑桿的圖，下方是一步一步揭曉的推導，每個等號旁寫出用了哪條規則。範例主題是等比級數的部分和如何逼近 1/(1−r)。">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#15191d,#e8ecef);--mute:light-dark(#5a6470,#9aa6b2);--line:light-dark(#d9dee3,#2a323a);--card:light-dark(#f3f5f7,#182028);--acc:#ff5a1f;--acc2:light-dark(#0b5cad,#6cb2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:20px max(16px,4vw) 48px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.1;margin:8px 0 6px}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:6px 0}
+.lead{color:var(--mute)}
+.viz{background:var(--card);border-radius:14px;padding:14px;margin:18px 0}
+svg{display:block;width:100%;height:auto}
+label{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
+input[type=range]{flex:1 1 200px;height:44px;accent-color:var(--acc)}
+output{font-variant-numeric:tabular-nums;min-width:4ch}
+.step{border-top:1px solid var(--line);padding:18px 0}
+.ask{background:var(--card);border-radius:10px;padding:10px 12px;margin:8px 0}
+.ask b{color:var(--acc)}
+.ln{margin:10px 0}
+.tex{overflow-x:auto;padding:4px 0}
+.why{color:var(--mute);font-size:14px;padding-left:12px;border-left:3px solid var(--acc2)}
+.hidden{display:none}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:6px 8px 0 0}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <!-- ★1 -->
+  <h1>等比級數為什麼收斂</h1>
+  <p class="lead">每次加上的那一塊都是上一塊的 r 倍。拖動 r，看部分和怎麼慢慢貼上一條看不見的天花板。</p>
+
+  <section class="viz">
+    <label for="p">r =<output id="pv"></output><input id="p" type="range" min="0.05" max="0.95" step="0.05" value="0.6"></label>
+    <svg id="fig" viewBox="0 0 600 260" role="img" aria-label="部分和長條圖"></svg>
+  </section>
+
+  <div id="steps"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+  const f = (x, d = 4) => (+x.toFixed(d)).toString();
+
+  // ★2 推導步驟
+  const STEPS = [
+    {
+      title: '把部分和寫下來',
+      ask: '把整串數字乘上 r 再相減，中間的項會一對一抵消，只剩頭尾。',
+      lines: [
+        { tex: 'S_n = 1 + r + r^2 + \\cdots + r^{n-1}', why: '定義：從 r⁰ 開始加 n 項（注意第一項是 1，不是 r）' },
+        { tex: 'rS_n = r + r^2 + \\cdots + r^{n}', why: '兩邊同乘 r：每一項的次方都往上升一格' },
+        { tex: 'S_n - rS_n = 1 - r^{n}', why: '相減：中間的項一對一抵消，只剩頭和尾（望遠鏡和）' },
+        { tex: '(1-r)S_n = 1-r^n', why: '左邊提出 S_n' },
+        { tex: 'S_n = \\dfrac{1-r^n}{1-r}', why: '兩邊除以 1−r；這一步需要 r ≠ 1' }
+      ]
+    },
+    {
+      title: '讓 n 走到無限',
+      ask: '|r| < 1 時 rⁿ 會趨近 0，所以部分和收斂到一個固定值。',
+      lines: [
+        { tex: '0<r<1 \\;\\Rightarrow\\; r^n \\to 0', why: '小於 1 的數一直自乘會越來越小' },
+        { tex: (p) => `S_\\infty = \\dfrac{1}{1-r} = \\dfrac{1}{1-${f(p)}} = ${f(1 / (1 - p))}`, why: '代入目前滑桿的 r' },
+        { tex: (p) => `S_\\infty - S_n = \\dfrac{r^n}{1-r}`, why: '還差多少：剩下的那一截本身也是等比級數' }
+      ]
+    }
+  ];
+
+  // ★3 互動圖
+  const svg = document.getElementById('fig');
+  function draw(p) {
+    const W = 600, H = 260, N = 15, top = 1 / (1 - p), pad = 30;
+    const y = v => H - pad - (v / Math.max(top, 1)) * (H - 2 * pad);
+    const bw = (W - 2 * pad) / N;
+    let s = 0, out = '';
+    for (let n = 1; n <= N; n++) {
+      s += p ** (n - 1);
+      out += `<rect x="${pad + (n - 1) * bw + 2}" y="${y(s)}" width="${bw - 4}" height="${H - pad - y(s)}" fill="var(--acc2)" opacity="0.85"/>`;
+    }
+    out += `<line x1="${pad}" x2="${W - pad}" y1="${y(top)}" y2="${y(top)}" stroke="var(--acc)" stroke-width="3" stroke-dasharray="8 6"/>`;
+    out += `<text x="${W - pad}" y="${y(top) - 8}" text-anchor="end" fill="var(--acc)" font-size="16" font-weight="700">1/(1−r) = ${f(top, 3)}</text>`;
+    out += `<text x="${pad}" y="${H - 8}" fill="currentColor" font-size="14">n = 1 … ${N}</text>`;
+    svg.innerHTML = out;
+  }
+
+  // ---- 以下通常不用改 ----
+  const shown = STEPS.map(st => st.lines.length); // 預設全部攤開；想一行一行看，改成 STEPS.map(() => 0)
+  const box = document.getElementById('steps');
+  const tex = (el, s) => {
+    try { katex.render(s, el, { displayMode: true, throwOnError: false, strict: false }); }
+    catch (e) { el.textContent = s; }
+  };
+  function render() {
+    const p = +document.getElementById('p').value;
+    document.getElementById('pv').textContent = f(p, 2);
+    draw(p);
+    box.innerHTML = STEPS.map((st, i) => `
+      <section class="step">
+        <h2>${i + 1}. ${st.title}</h2>
+        <div class="ask"><b>這一步</b> ${st.ask}</div>
+        ${st.lines.map((l, j) => `<div class="ln ${j < shown[i] ? '' : 'hidden'}"><div class="tex" data-i="${i}" data-j="${j}"></div><div class="why">${l.why}</div></div>`).join('')}
+        ${shown[i] < st.lines.length ? `<button class="go" data-next="${i}">看下一行</button>
+        <button data-all="${i}">全部展開</button>` : ''}
+      </section>`).join('');
+    box.querySelectorAll('.tex').forEach(el => {
+      const l = STEPS[el.dataset.i].lines[el.dataset.j];
+      tex(el, typeof l.tex === 'function' ? l.tex(p) : l.tex);
+    });
+  }
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.next !== undefined) shown[b.dataset.next]++;
+    if (b.dataset.all !== undefined) shown[b.dataset.all] = STEPS[b.dataset.all].lines.length;
+    render();
+  });
+  document.getElementById('p').addEventListener('input', render);
+  window.katex ? render() : addEventListener('load', render);
+}
+</script>
+</body>
+</html>
