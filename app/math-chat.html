@@ -783,9 +783,15 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     });
     if (m.pending && !m.c) h += '<p class="think">正在寫答案…</p>';
     if (m.err) h += `<p class="err">${esc(m.err)}</p>`;
+    const lastA = mi === S.cur.msgs.length - 1;
+    if (done && m.auto && lastA && S.lastIn) {
+      h += m.kind === 'split'
+        ? `<div class="macts"><button class="lnk" data-unsplit="1">${IC.down}其實只有一題，直接講</button></div>`
+        : '';
+    }
     if (done && m.c.trim() && m.kind !== 'pre' && m.kind !== 'split') {
       const hasAns = secs.some(s => s.tag === '答案' || s.tag === '作答' || s.tag === '步驟');
-      h += `<div class="macts">${hasAns && m.mode !== 'student' ? `<button class="tbtn sm" data-student="${mi}">${IC.pen}學生答案</button>` : ''}<button class="lnk" data-export="${mi}">${IC.out}匯出筆記</button></div>`;
+      h += `<div class="macts">${hasAns && m.mode !== 'student' ? `<button class="tbtn sm" data-student="${mi}">${IC.pen}學生答案</button>` : ''}<button class="lnk" data-export="${mi}">${IC.out}匯出筆記</button>${m.auto && lastA && S.lastIn?.auto === 'single' ? `<button class="lnk" data-resplit="1">${IC.down}這其實是整份題目卷</button>` : ''}</div>`;
     }
     el.innerHTML = h;
     if (done) secs.forEach((s, si) => {
@@ -931,13 +937,14 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     items.forEach(it => { it.text = it.text.trim(); it.done = false; Object.assign(it, tri[it.id] || {}); });
     return { items: items.filter(it => it.text), rules: rules.slice(0, 8) };
   }
-  async function splitSheet(text, files) {
-    if (S.busy || !S.sample) return;
+  async function splitSheet(text, files, pre) {
+    if (!pre && (S.busy || !S.sample)) return;
+    S.lastIn = { text, files, auto: 'split' };
     S.busy = true; busyUI(true); setStatus('正在讀題目卷、拆題、評估哪些值得深入…', true);
     S.ctl = new AbortController();
     try {
-      const pk = await packFiles(files);
-      if (!S.cur.title) S.cur.title = (files[0]?.name || '題目卷').slice(0, 40);
+      const pk = pre || await packFiles(files);
+      if (!S.cur.title) S.cur.title = (files[0]?.name || text.replace(/\s+/g, ' ').slice(0, 24) || '題目卷').slice(0, 40);
       S.cur.msgs.push({ r: 'u', c: '（上傳題目卷）', show: `上傳題目卷：${files.map(f => f.name).join('、') || '貼上的文字'}`, thumbs: pk.thumbs, img: !!pk.imgs.length, kind: 'split' });
       renderAll(); toBottom();
       const prompt = SPLIT_RULES + `\n\n使用者的研究方向：${profile() || '未設定，價值依一般研究生判斷'}` + (pk.notes.length ? `\n\n（${pk.notes.join('；')}）` : '') + '\n\n＝＝＝ 題目卷 ＝＝＝\n' + [text, pk.text].filter(Boolean).join('\n\n');
@@ -945,7 +952,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       const sp = parseSplit(r.text || '');
       if (!sp.items.length) throw { code: 'empty_completion' };
       S.cur.sheet = { items: sp.items, rules: sp.rules, cur: -1, open: true };
-      S.cur.msgs.push({ r: 'a', c: `@@回答\n拆成 ${sp.items.length} 題，評估放在上面的清單。每題可以換講法，按「開始講」就從那題講起。`, done: true, kind: 'split' });
+      S.cur.msgs.push({ r: 'a', c: `@@回答\n看起來是一份有 ${sp.items.length} 題的題目卷，評估放在上面的清單。每題可以換講法，按「開始講」就從那題講起。`, done: true, kind: 'split', auto: true });
       setStatus('');
     } catch (e) {
       S.cur.msgs.push({ r: 'a', c: ' ', done: true, err: e?.code === 'cancelled' ? '已停止。' : (ERR[e?.code] || '題目卷沒有拆成功，可以換清楚一點的檔案，或直接把題目貼成文字。'), kind: 'split' });
@@ -961,12 +968,8 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     const w = $('files');
     if (!S.files.length) { w.hidden = true; w.textContent = ''; syncReady(); return; }
     w.hidden = false;
-    const many = S.files.length > 1 || S.files.some(f => !isImg(f));
-    if (S.asSheet == null) S.asSheet = many;
-    w.innerHTML = S.files.map((f, i) => `<span class="f">${isImg(f) ? `<img alt="" data-th="${i}">` : `<span class="fi">${esc((f.name.split('.').pop() || '檔').slice(0, 4).toUpperCase())}</span>`}<span>${esc(f.name)}</span><button class="x" data-rm="${i}" aria-label="移除 ${esc(f.name)}">✕</button></span>`).join('') +
-      `<label class="tg"><span>整份題目卷：先分流，再一題一題講</span><input type="checkbox" class="sw" role="switch" id="asSheet" ${S.asSheet ? 'checked' : ''}></label>`;
+    w.innerHTML = S.files.map((f, i) => `<span class="f">${isImg(f) ? `<img alt="" data-th="${i}">` : `<span class="fi">${esc((f.name.split('.').pop() || '檔').slice(0, 4).toUpperCase())}</span>`}<span>${esc(f.name)}</span><button class="x" data-rm="${i}" aria-label="移除 ${esc(f.name)}">✕</button></span>`).join('');
     w.querySelectorAll('[data-th]').forEach(im => { im.src = URL.createObjectURL(S.files[+im.dataset.th]); });
-    $('asSheet').onchange = e => { S.asSheet = e.target.checked; };
     syncReady();
   }
   $('file').addEventListener('change', () => {
@@ -974,9 +977,9 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     const bad = fs.filter(f => !isImg(f) && !isPdf(f) && !isText(f));
     S.files.push(...fs.filter(f => !bad.includes(f)).slice(0, 12));
     if (bad.length) setStatus('這些檔案格式讀不了：' + bad.map(f => f.name).join('、') + '。可以用照片、PDF 或文字檔。');
-    $('file').value = ''; S.asSheet = null; renderFiles(); openComposer();
+    $('file').value = ''; renderFiles(); openComposer();
   });
-  $('files').addEventListener('click', e => { const x = e.target.closest('[data-rm]'); if (!x) return; S.files.splice(+x.dataset.rm, 1); S.asSheet = null; renderFiles(); });
+  $('files').addEventListener('click', e => { const x = e.target.closest('[data-rm]'); if (!x) return; S.files.splice(+x.dataset.rm, 1); renderFiles(); });
   function canvasBlob(c, q) { return new Promise(r => c.toBlob(b => r(b), 'image/jpeg', q)); }
   async function thumb(blob) {
     try {
@@ -1066,6 +1069,8 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：可以直接寫在作業上的關鍵步驟和最終答案。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
     if (d.copy) { const [mi, si] = d.copy.split(':').map(Number); return copyText(parse(S.cur.msgs[mi].c)[si].body, t); }
     if (d.export) return openExport(+d.export);
+    if (d.unsplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; S.cur.sheet = null; return send(text || '請講解附上的題目。', { files, single: true, show: '只有一題，直接講' }); }
+    if (d.resplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; return splitSheet(text, files); }
   });
 
   /* ================= 弱點筆記、複習卡 ================= */
@@ -1329,30 +1334,66 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     images_unavailable: '這個帳號不能送圖，請把題目打成文字。'
   };
   function busyUI(b) { $('sendBtn').hidden = b; $('stopBtn').hidden = !b; if (S.cur.sheet) renderSheetbar(); }
+  /* ================= 自動判斷：一題，還是一整份題目卷 ================= */
+  // 文字：看行首有沒有兩個以上的題號（1. 2.、(a)(b)、第一題、Q1、Problem 2…）
+  function looksMulti(t) {
+    if (/(^|\s)(分流|整份題目卷)(\s|$)/.test(t)) return true;
+    const re = /^\s*(?:第\s*([一二三四五六七八九十\d]+)\s*[題小]|(?:Q|Problem|Exercise|Question|題|問題)\s*\.?\s*(\d+)|(\d{1,2})\s*[.、．)）](?!\d)|[（(]\s*([a-hA-Hivx]{1,3})\s*[)）]|([a-h])[.)]\s)/gm;
+    const seen = new Set(); let m;
+    while ((m = re.exec(t))) seen.add((m[1] || m[2] || m[3] || m[4] || m[5] || '').toLowerCase());
+    return seen.size >= 2;
+  }
+  const CLASSIFY = '判斷下面這份內容裡，有幾道需要分別作答的題目。同一題底下的 (a)(b) 小題也算不同的題目。只是題目附的說明、提示或作答規定不算題目。只回答兩個字：「多題」或「單題」。';
+  async function decideAndSend(text, files) {
+    S.busy = true; busyUI(true); setStatus('先看一下這是一題，還是一整份題目卷…', true);
+    S.ctl = new AbortController();
+    let pk = { text: '', imgs: [], thumbs: [], notes: [] }, multi = false;
+    try {
+      pk = await packFiles(files);
+      const body = [text, pk.text].filter(Boolean).join('\n\n');
+      if (looksMulti(body)) multi = true;
+      else if (pk.imgs.length || body.length > 400) {
+        const r = await S.sample(CLASSIFY + '\n\n＝＝＝ 內容 ＝＝＝\n' + body.slice(0, 60000), { cache: false, signal: S.ctl.signal, modelTier: 'quick', ...(pk.imgs.length ? { images: pk.imgs } : {}) });
+        multi = /多題/.test(r.text || '');
+      }
+    } catch (e) {
+      S.busy = false; busyUI(false); setStatus('');
+      if (e?.code === 'cancelled') return;
+    }
+    S.busy = false; busyUI(false); setStatus('');
+    if (multi) return splitSheet(text, files, pk);
+    return send(text, { files, pk, auto: true });
+  }
+
   async function send(override, opt = {}) {
     if (S.busy || !S.sample) return;
     let text = (override ?? box.value).trim();
-    const q = S.quote, files = override == null ? S.files.slice() : [];
+    const q = S.quote, files = opt.files || (override == null ? S.files.slice() : []);
     if (!text && !q && !files.length) return;
-    if (files.length && (S.asSheet ?? (files.length > 1 || files.some(f => !isImg(f))))) {
+    // 自己打的新問題（不是追問某一步、不是題目卷裡的某題）才自動判斷要不要分流
+    if (override == null && !q && !opt.single && !(S.cur.sheet && S.cur.sheet.cur >= 0) && (files.length || looksMulti(text))) {
       box.value = ''; grow(); S.files = []; renderFiles(); clearQuote(); maybeClose();
-      return splitSheet(text, files);
+      if (!files.length) return splitSheet(text, files);
+      return decideAndSend(text, files);
     }
+    if (opt.auto) S.lastIn = { text, files, auto: 'single' };
     if (!text && q) text = q.step ? DEFAULT_STEP_Q : `請講解「${q.title}」。`;
     if (!text && files.length) text = '請講解附上的題目。';
     const md = opt.mode || (q || opt.kind ? 'deep' : mode);
     const pid = opt.pid ?? q?.pid ?? (S.cur.sheet && S.cur.sheet.cur >= 0 ? curItem()?.id : undefined);
     if (q?.step) recordWeak(q.type, q.title, q.body);
     let content = (q ? `關於${q.title}：\n${(q.body || '').slice(0, 3000)}\n\n我的問題：` : '') + text;
-    if (md === 'student' && !override) content = '請用「學生答案」模式：' + content;
-    if (md === 'concept' && !override) content = '請用「觀念＋驗算」模式：' + content;
+    const typed = override == null || !!opt.files;
+    if (md === 'student' && typed) content = '請用「學生答案」模式：' + content;
+    if (md === 'concept' && typed) content = '請用「觀念＋驗算」模式：' + content;
     S.busy = true; busyUI(true); setStatus(files.length ? '處理檔案中…' : '', true);
     S.ctl = new AbortController();
     let pk = { text: '', imgs: [], thumbs: [], notes: [] };
-    if (files.length) { try { pk = await packFiles(files); } catch (e) { } if (pk.text) content += '\n\n附上的檔案內容：' + pk.text; if (pk.imgs.length) content += '\n（附上題目的圖，請先在 @@題目 把它逐字轉成文字）'; if (pk.notes.length) content += `\n（${pk.notes.join('；')}）`; }
+    if (opt.pk) pk = opt.pk; else if (files.length) { try { pk = await packFiles(files); } catch (e) { } }
+    if (files.length) { if (pk.text) content += '\n\n附上的檔案內容：' + pk.text; if (pk.imgs.length) content += '\n（附上題目的圖，請先在 @@題目 把它逐字轉成文字）'; if (pk.notes.length) content += `\n（${pk.notes.join('；')}）`; }
     const um = { r: 'u', c: content, show: opt.show ?? text, ...(q ? { qt: q.label.replace(/^問/, '關於') } : {}), ...(pk.imgs.length ? { img: true, thumbs: pk.thumbs } : {}), ...(pid ? { pid } : {}), ...(md !== 'deep' ? { mode: md } : {}), ...(opt.kind ? { kind: opt.kind } : {}) };
     if (!S.cur.title) S.cur.title = (opt.show ?? text).replace(/\s+/g, ' ').slice(0, 40);
-    const am = { r: 'a', c: '', pending: true, done: false, ...(pid ? { pid } : {}), ...(md !== 'deep' ? { mode: md } : {}), ...(opt.kind ? { kind: opt.kind } : {}) };
+    const am = { r: 'a', c: '', pending: true, done: false, ...(opt.auto ? { auto: true } : {}), ...(pid ? { pid } : {}), ...(md !== 'deep' ? { mode: md } : {}), ...(opt.kind ? { kind: opt.kind } : {}) };
     S.cur.msgs.push(um, am);
     if (override == null) { box.value = ''; grow(); }
     S.files = []; renderFiles(); clearQuote();
