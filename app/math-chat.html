@@ -138,6 +138,7 @@ main.empty .col{min-height:100%;display:flex;flex-direction:column;justify-conte
 .writeup .legend{font-size:12px;color:var(--mute);white-space:nowrap}
 .wnote{margin:2px 0 10px;padding:1px 0 1px 10px;border-left:2px solid var(--rule);color:var(--mute);font-size:13.5px;line-height:1.55}
 .wnote p{margin:0}
+.wnote .wl{display:block;font-size:11px;letter-spacing:.08em;color:var(--mute);opacity:.85;margin-bottom:1px}
 .wnote .katex{font-size:1em}
 .explain{border:.5px solid var(--rule);border-radius:14px;padding:0 14px;margin-top:-4px}
 .explain summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;font-size:14px}
@@ -483,16 +484,14 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
 @@答案
 @@步驟 標題 #類型（只寫關鍵推導，2 到 4 步，每步盡量附驗行）
 @@重點（1 到 2 行）`,
-    student: `這一題用「學生答案」模式：使用者要把作答整段照抄到作業紙上，所以「抄的」和「看的」要完全分開。依序只輸出這些區塊：
+    student: `這一題用「學生答案」模式：產出一份學生自己寫的滿分作答，讓使用者照抄；每一段後面附白話的教學解析，讓他抄的時候也看得懂。依序只輸出這些區塊：
 @@作答
-一整段，照順序交錯寫兩種行：
-- 要抄的行：作業紙上真的會寫的東西。從題目條件或公式寫起，一行一個式子 $$...$$。每一次代入、每一個中間式、每一次化簡、每一步算術都單獨寫一行，不跳步，一直寫到最終答案。式子之間只用改作業的人期待的短連接詞，例如「由 Bellman 方程」「代入 (1) 得」「整理得」「解得」「故」。要抄的行不可以有括號說明、理由或提示。
-- 講解行：用「↳ 」開頭，緊接在它說明的那一行下面，一兩句話說這一行為什麼這樣寫、用了哪條規則、新符號是什麼意思。講解只能寫在 ↳ 行。
-數值題照作業規定的位數。不要寫驗算行。
+一整段，照題目順序寫完整個解答（有子題就依序寫 (a)(b)…，每個子題可以用「1. 轉移矩陣」這種小標題分段）。交錯兩種行：
+- 要抄的行：像學生自己寫在作業紙上的正式解答，語氣自然。開頭先用一句話寫出題目給的條件（例如狀態、終止狀態的價值、折扣因子）。式子一行一個 $$...$$；每一次代入、每一個中間式、每一次化簡、每一步算術都單獨一行，不跳步。式子之間用正式的連接句，例如「由全機率公式逐項計算：」「代入 (1) 得」「整理得」「故」。每算出一個結果，接一句正式的解讀，例如「故 $\\pi'(A)$ 為前進」「第 1 步時 A 尚未得知 B 的價值，故選停留」。
+- 教學解析行：用「↳ 」開頭，放在每一小段推導結束的地方，緊跟在它說明的那段下面，每段 1 到 3 句。用日常白話說這段為什麼這樣做，並給一個具體的小直覺或例子，例如「掉進 T 遊戲就結束，之後拿不到分數，所以 $v(T)=0$」「均勻隨機就是丟硬幣決定動作」「這一列加起來是 0.75，少掉的 0.25 是跑到 T 去了」。教學解析裡的數學用行內 $...$，不要用 $$...$$；每一行教學解析都要以「↳ 」開頭。
+要抄的行裡絕對不可以出現：括號說明或提示、「手算檢查」「驗算」或代回檢查、「最終答案」「答案：」這類標籤、「保留六位小數供後續計算」這類寫給自己的備註、「記住」、任何對使用者說的話。數值照作業規定的位數（沒規定就四位有效數字）。
 @@答案
-最終答案，一行。
-@@記住
-一句白話直覺，讓使用者考試時記得這題在做什麼。
+最終答案，一行（頁面用來記錄進度，不會顯示在作答裡）。
 如果前面的對話已經講過這一題，就照講過的方法整理，不要換方法，也不要重講。`
   };
   const DEFAULT_STEP_Q = '這一步怎麼來的？請把被省略的代數細節一行一行攤開，每個等號都寫理由。';
@@ -560,10 +559,14 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       }
       if (s.tag === '作答') {
         /* 作答是要照抄的：↳ 開頭的行、整行括號說明（含中文）是講解，顯示成灰字，複製時不帶 */
-        const isNote = l => { const t = l.trim(); return /^(↳|>|＞|講解\s*[:：]|說明\s*[:：])/.test(t) || (/^[（(][\s\S]*[）)]$/.test(t) && /[\u4e00-\u9fff]{2}/.test(t.replace(/\$[^$]*\$/g, ''))); };
-        const clean = l => l.trim().replace(/^(↳|>|＞)\s*/, '').replace(/^(講解|說明)\s*[:：]\s*/, '').replace(/^[（(]\s*([\s\S]*?)\s*[）)]$/, '$1');
+        const isNote = l => { const t = l.trim(); return /^(↳|>|＞|(教學解析|講解|說明)\s*[:：])/.test(t) || (/^\*?[（(][\s\S]*[）)]\*?$/.test(t) && /[\u4e00-\u9fff]{2}/.test(t.replace(/\$[^$]*\$/g, ''))); };
+        const clean = l => l.trim().replace(/^(↳|>|＞)\s*/, '').replace(/^\*?[（(]\s*([\s\S]*?)\s*[）)]\*?$/, '$1').replace(/^(教學解析|講解|說明)\s*[:：]\s*/, '');
         const segs = [];
-        for (const l of s.body.split('\n')) {
+        for (const l0 of s.body.split('\n')) {
+          /* 「最終答案（a）：」這類標籤不是學生會寫的，拿掉標籤只留內容 */
+          const l = l0.replace(/^\s*\**最終答案[^：:]{0,8}[:：]\**\s*/, '');
+          if (!l.trim() && l0.trim()) continue;
+          if (/^\s*\**(手算檢查|驗算|檢查|記住)\s*[:：]/.test(l)) continue; /* 學生答案不驗算、不放記住 */
           const k = l.trim() && isNote(l) ? 'n' : 'w', v = k === 'n' ? clean(l) : l;
           const last = segs[segs.length - 1];
           if (last && last.k === k) last.t += '\n' + v; else segs.push({ k, t: v });
@@ -791,7 +794,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
           ${done ? `<div class="acts"><button data-ask="${mi}:${si}:${n}">${IC.ask}問這一步</button><button data-pre="${mi}:${si}:${n}">${IC.down}拆先備</button></div>` : ''}</div></section>`;
       } else if (s.tag === '作答') {
         const hasNote = s.segs.some(g => g.k === 'n');
-        h += `<section class="writeup"><div class="hd"><b>作答</b>${hasNote ? '<span class="legend">灰字是講解，不用抄</span>' : ''}<span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${s.segs.map(g => g.k === 'n' ? `<div class="wnote">${rich(g.t)}</div>` : rich(g.t)).join('')}</div></section>`;
+        h += `<section class="writeup"><div class="hd"><b>作答</b>${hasNote ? '<span class="legend">灰字是教學解析，不用抄</span>' : ''}<span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${s.segs.map(g => g.k === 'n' ? `<div class="wnote"><span class="wl">教學解析</span>${rich(g.t)}</div>` : rich(g.t)).join('')}</div></section>`;
       } else if (s.tag === '講解') {
         h += `<details class="explain"><summary><b>講解</b><span>為什麼這樣寫，不用抄</span></summary><div class="txt">${rich(s.body)}</div></details>`;
       } else if (s.tag === '答案' && secs.some(x => x.tag === '作答')) {
@@ -1172,7 +1175,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     }
     if (d.predown) return send(`請「拆先備」：再往下拆「${d.predown}」這個概念，它又建立在哪些更基本的概念上？`, { kind: 'pre', pid: curItem()?.id, show: `往下拆：${d.predown}` });
     if (d.preask) return setQuote({ label: `問「${d.preask}」`, title: `先備概念「${d.preask}」`, body: '' });
-    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：作業紙上要寫的完整過程，每一步都寫、不跳步；講解用 ↳ 行寫在旁邊。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
+    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：像學生自己寫的滿分作答，完整過程不跳步；每一段後面用 ↳ 附白話教學解析。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
     if (d.copy) { const [mi, si] = d.copy.split(':').map(Number); const ps = parse(S.cur.msgs[mi].c)[si]; return copyText(ps.copy ?? ps.body, t); }
     if (d.export) return openExport(+d.export);
     if (d.unsplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; S.cur.sheet = null; return send(text || '請講解附上的題目。', { files, single: true, show: '只有一題，直接講' }); }
@@ -1296,7 +1299,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       } else if (s.tag === '符號') {
         md += '### 符號\n\n| 符號 | 意思 | 其他寫法 |\n|---|---|---|\n' + symRows(s.body).map(r => `| ${r.sym} | ${r.mean.replace(/\|/g, '\\|')} | ${r.alt || '—'} |`).join('\n') + '\n\n';
       } else if (s.tag === '圖' || s.tag === '互動圖') md += `### ${LABEL[s.tag]}\n\n（圖只在數學講解室頁面裡顯示）\n\n`;
-      else if (s.tag === '作答') md += `### 作答\n\n` + s.segs.map(g => g.k === 'n' ? g.t.split('\n').map(x => '> 講解（不用抄）：' + x).join('\n') : g.t).join('\n\n') + '\n\n';
+      else if (s.tag === '作答') md += `### 作答\n\n` + s.segs.map(g => g.k === 'n' ? g.t.split('\n').map(x => '> 教學解析（不用抄）：' + x).join('\n') : g.t).join('\n\n') + '\n\n';
       else if (s.tag === '講解') md += `### 講解（不用抄）\n\n${s.body}\n\n`;
       else if (s.tag === '先備') md += `### 先備：${s.title}\n\n${s.body}\n\n`;
       else md += (LABEL[s.tag] ? `### ${LABEL[s.tag]}\n\n` : '') + s.body + '\n\n';
