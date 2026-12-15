@@ -1,0 +1,8 @@
+{
+  "description": "一個數學講解對話空間，依使用者私人 GitHub 倉庫 zhi816/Math-Tutor 的「數學講解室」復刻：貼題目或上傳題目卷，先給完整答案，再依題目背景、符號表、逐步推導與自動驗算講解。",
+  "entry": "client/dist/index.html",
+  "name": "數學講解室",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "shu-xue-jiang-jie-shi"
+}
