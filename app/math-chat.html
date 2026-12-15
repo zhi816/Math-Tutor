@@ -135,6 +135,10 @@ main.empty .col{min-height:100%;display:flex;flex-direction:column;justify-conte
 .txt p{margin:4px 0}
 .txt ul{margin:4px 0;padding-left:1.2em}
 .txt code,.chk code{font-size:13px;background:var(--fill);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.writeup .legend{font-size:12px;color:var(--mute);white-space:nowrap}
+.wnote{margin:2px 0 10px;padding:1px 0 1px 10px;border-left:2px solid var(--rule);color:var(--mute);font-size:13.5px;line-height:1.55}
+.wnote p{margin:0}
+.wnote .katex{font-size:1em}
 .explain{border:.5px solid var(--rule);border-radius:14px;padding:0 14px;margin-top:-4px}
 .explain summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;font-size:14px}
 .explain summary::-webkit-details-marker{display:none}
@@ -448,10 +452,12 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
 - 不要寫「顯然」「易得」「同理」，每一步都寫出來。
 - 不確定題目意思時，先照最合理的理解完整解出來，再在 @@重點 說明你的假設。`;
   const SPLIT_RULES = `下面是一份題目卷（可能是照片、PDF 的頁面截圖或文字）。請把它拆成獨立的題目，照原本的順序輸出，不要解題。
-格式：每題用單獨一行「@@題號 編號」開頭，下一行起逐字寫出完整題目，數學用 LaTeX（行內 $...$，獨立 $$...$$）。
-- 有子題 (a)(b)(c) 時，每個子題各自成為一題，編號寫成 2(a)、2(b)，並把母題的共同敘述複製到每個子題開頭，讓每題單獨拿出來也看得懂。
+格式：數學用 LaTeX（行內 $...$，獨立 $$...$$）。
+- 大題有共同敘述（題幹、表格、圖、給定的數值或條件）時，先輸出一行「@@題幹 大題編號 頁碼」，下一行起把共同敘述完整寫出來。表格要逐列逐格全部抄下來，每列一行、欄位用「 | 」分隔，不可以只寫重點、不可以寫「見表」；圖要用文字寫出所有數值與關係。後面的子題全靠這一段，漏掉一個數字子題就解不出來。
+- 每題用單獨一行「@@題號 編號 頁碼」開頭，下一行起逐字寫出這一題的題目。頁碼寫這題在 PDF 的第幾頁，例如 p2；分不出來就省略。
+- 有子題 (a)(b)(c) 時，每個子題各自成為一題，編號寫成 1(a)、1(b)，編號開頭要跟 @@題幹 的大題編號一樣。子題底下只寫子題本身，共同敘述只放在 @@題幹，頁面會自動把題幹接到每個子題前面。
+- 沒有子題的題目不用 @@題幹，整題寫在 @@題號 底下。
 - 子題用到前一小題的結果時，照原文寫，不要替他算。
-- 題目裡的圖表，用文字寫出重點數值和關係。
 - 給分、頁首頁尾、作答說明等不是題目的文字不要輸出。
 
 拆完所有題目後，接著輸出：
@@ -479,13 +485,10 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
 @@重點（1 到 2 行）`,
     student: `這一題用「學生答案」模式：使用者要把作答整段照抄到作業紙上，所以「抄的」和「看的」要完全分開。依序只輸出這些區塊：
 @@作答
-只放作業紙上真的會寫的東西，其他一律不放：
-- 從題目給的條件或要用的公式寫起，一行一個式子 $$...$$。每一次代入、每一個中間式、每一次化簡、每一步算術都單獨寫一行，不跳步，一直寫到最終答案。
-- 式子之間只可以用改作業的人期待的短連接詞，放在式子前面同一行或單獨一行，例如「由 Bellman 方程」「代入 (1) 得」「整理得」「解得」「故」。
-- 不可以有括號說明、理由、提示、比喻、「注意」或任何講解；這些全部寫到 @@講解。
-- 數值題照作業規定的位數。最後一行寫出最終答案。不要寫驗算行。
-@@講解
-給使用者自己看、不用抄的部分。每行以「- 」開頭，照作答的順序說明每一步為什麼這樣寫、用了哪條規則，以及出現的符號是什麼意思。
+一整段，照順序交錯寫兩種行：
+- 要抄的行：作業紙上真的會寫的東西。從題目條件或公式寫起，一行一個式子 $$...$$。每一次代入、每一個中間式、每一次化簡、每一步算術都單獨寫一行，不跳步，一直寫到最終答案。式子之間只用改作業的人期待的短連接詞，例如「由 Bellman 方程」「代入 (1) 得」「整理得」「解得」「故」。要抄的行不可以有括號說明、理由或提示。
+- 講解行：用「↳ 」開頭，緊接在它說明的那一行下面，一兩句話說這一行為什麼這樣寫、用了哪條規則、新符號是什麼意思。講解只能寫在 ↳ 行。
+數值題照作業規定的位數。不要寫驗算行。
 @@答案
 最終答案，一行。
 @@記住
@@ -556,23 +559,20 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
         s.body = s.body.split('\n').filter(l => { const c = l.match(/^\s*[-•]?\s*驗\s*[:：]\s*(.+)$/); if (c) { s.checks.push(c[1].trim()); return false; } return true; }).join('\n').trim();
       }
       if (s.tag === '作答') {
-        /* 作答是要照抄的：整行括號說明（含中文）搬到講解，抄的時候不會混進去 */
-        const moved = [];
-        s.body = s.body.split('\n').filter(l => {
-          const t = l.trim();
-          if (/^[（(][\s\S]*[）)]$/.test(t) && /[\u4e00-\u9fff]{2}/.test(t.replace(/\$[^$]*\$/g, ''))) { moved.push(t.replace(/^[（(]\s*|\s*[）)]$/g, '')); return false; }
-          return true;
-        }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-        s.moved = moved;
+        /* 作答是要照抄的：↳ 開頭的行、整行括號說明（含中文）是講解，顯示成灰字，複製時不帶 */
+        const isNote = l => { const t = l.trim(); return /^(↳|>|＞|講解\s*[:：]|說明\s*[:：])/.test(t) || (/^[（(][\s\S]*[）)]$/.test(t) && /[\u4e00-\u9fff]{2}/.test(t.replace(/\$[^$]*\$/g, ''))); };
+        const clean = l => l.trim().replace(/^(↳|>|＞)\s*/, '').replace(/^(講解|說明)\s*[:：]\s*/, '').replace(/^[（(]\s*([\s\S]*?)\s*[）)]$/, '$1');
+        const segs = [];
+        for (const l of s.body.split('\n')) {
+          const k = l.trim() && isNote(l) ? 'n' : 'w', v = k === 'n' ? clean(l) : l;
+          const last = segs[segs.length - 1];
+          if (last && last.k === k) last.t += '\n' + v; else segs.push({ k, t: v });
+        }
+        segs.forEach(g => { g.t = g.t.replace(/^\n+|\s+$/g, ''); });
+        s.segs = segs.filter(g => g.t);
+        s.copy = s.segs.filter(g => g.k === 'w').map(g => g.t).join('\n').replace(/\n{3,}/g, '\n\n').trim();
       }
     });
-    const w = secs.find(s => s.tag === '作答');
-    if (w && w.moved.length) {
-      const extra = w.moved.map(x => '- ' + x).join('\n');
-      const ex = secs.find(s => s.tag === '講解');
-      if (ex) ex.body = extra + '\n' + ex.body;
-      else secs.splice(secs.indexOf(w) + 1, 0, { tag: '講解', title: '', body: extra });
-    }
     return secs;
   }
   const LABEL = { 題目: '題目', 背景: '題目背景', 為什麼: '為什麼會用到', 觀念: '核心觀念', 符號: '符號', 答案: '答案', 重點: '重點', 記住: '記住這句', 講解: '講解', 圖: '圖', 互動圖: '互動圖', 回答: '' };
@@ -790,7 +790,8 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
           <div class="txt">${rich(s.body)}</div>${checksHtml(vs)}
           ${done ? `<div class="acts"><button data-ask="${mi}:${si}:${n}">${IC.ask}問這一步</button><button data-pre="${mi}:${si}:${n}">${IC.down}拆先備</button></div>` : ''}</div></section>`;
       } else if (s.tag === '作答') {
-        h += `<section class="writeup"><div class="hd"><b>作答</b><span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${rich(s.body)}</div></section>`;
+        const hasNote = s.segs.some(g => g.k === 'n');
+        h += `<section class="writeup"><div class="hd"><b>作答</b>${hasNote ? '<span class="legend">灰字是講解，不用抄</span>' : ''}<span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${s.segs.map(g => g.k === 'n' ? `<div class="wnote">${rich(g.t)}</div>` : rich(g.t)).join('')}</div></section>`;
       } else if (s.tag === '講解') {
         h += `<details class="explain"><summary><b>講解</b><span>為什麼這樣寫，不用抄</span></summary><div class="txt">${rich(s.body)}</div></details>`;
       } else if (s.tag === '答案' && secs.some(x => x.tag === '作答')) {
@@ -957,19 +958,84 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     send(`請講解第 ${it.id} 題：\n${it.text}`, { pid: it.id, mode: md, show: `第 ${it.id} 題（${MODES[md]}）` });
   }
   function parseSplit(text) {
-    const items = [], tri = {}, rules = [];
+    const items = [], tri = {}, rules = [], stems = {};
     let cur = null, sec = '';
     for (const line of text.split('\n')) {
-      const m = line.match(/^\s*@@\s*(題號|分流|格式)\s*[:：]?\s*(.*)$/);
-      if (m) { sec = m[1]; if (sec === '題號') { cur = { id: m[2].trim() || String(items.length + 1), text: '' }; items.push(cur); } continue; }
-      if (sec === '題號' && cur) cur.text += line + '\n';
+      const m = line.match(/^\s*@@\s*(題號|題幹|分流|格式)\s*[:：]?\s*(.*)$/);
+      if (m) {
+        sec = m[1];
+        if (sec === '題號' || sec === '題幹') {
+          const h = headOf(m[2]);
+          cur = { id: h.id || String(items.length + 1), text: '', ...(h.pages ? { pages: h.pages } : {}) };
+          if (sec === '題號') items.push(cur); else stems[cur.id] = cur;
+        }
+        continue;
+      }
+      if ((sec === '題號' || sec === '題幹') && cur) cur.text += line + '\n';
       else if (sec === '分流' && line.includes('|')) {
         const c = splitBars(line.replace(/^\s*[-•]\s*/, '')).map(x => x.trim());
         if (c.length >= 4 && !/^題號$/.test(c[0])) tri[c[0]] = { topic: c[1], value: parseInt(c[2], 10) || (c[2].match(/⭐|★/g) || []).length, mode: /學生/.test(c[3]) ? 'student' : /觀念/.test(c[3]) ? 'concept' : 'deep', reason: c[4] || '', keep: c[5] || '' };
       } else if (sec === '格式' && line.trim()) rules.push(line.replace(/^\s*[-•\d.、)]+\s*/, '').trim());
     }
-    items.forEach(it => { it.text = it.text.trim(); it.done = false; Object.assign(it, tri[it.id] || {}); });
-    return { items: items.filter(it => it.text), rules: rules.slice(0, 8) };
+    const st = {};
+    Object.values(stems).forEach(s => { s.text = s.text.trim(); if (s.text) st[s.id] = { text: s.text, ...(s.pages ? { pages: s.pages } : {}) }; });
+    items.forEach(it => {
+      it.text = it.text.trim(); it.done = false; Object.assign(it, tri[it.id] || {});
+      const p = parentOf(it.id, st); if (p && p !== it.id) it.parent = p;
+    });
+    return { items: items.filter(it => it.text), rules: rules.slice(0, 8), stems: st };
+  }
+  /* 「1(c) p2」→ 編號 1(c)、頁 [2]；「3 p4-5」→ [4,5] */
+  function headOf(s) {
+    const m = String(s).trim().match(/^(.*?)(?:\s+(?:[pP]\.?|頁|第)\s*(\d+)(?:\s*[-–~、,]\s*(\d+))?\s*頁?)?\s*$/);
+    const id = (m ? m[1] : s).trim();
+    if (!m || !m[2]) return { id };
+    const a = +m[2], b = m[3] ? +m[3] : a, pages = [];
+    for (let p = Math.min(a, b); p <= Math.max(a, b) && pages.length < 4; p++) pages.push(p);
+    return { id, pages };
+  }
+  /* 子題 1(c)、1c、1-c、1.c 都歸到大題 1 */
+  function parentOf(id, stems) {
+    if (stems[id]) return id;
+    const keys = Object.keys(stems).sort((a, b) => b.length - a.length);
+    const k = keys.find(k => id.startsWith(k) && !/^\d/.test(id.slice(k.length)));
+    if (k) return k;
+    const n = (id.match(/^[^(（\s.\-a-zA-Z]+/) || [])[0];
+    return n && stems[n] ? n : '';
+  }
+  /* 這一題要帶去問 Claude 的原始題目：大題題幹、題目所在頁的文字和頁面圖 */
+  const SRC_TEXT_MAX = 40000;
+  function pageText(src, pages) {
+    if (!src) return '';
+    if (!pages || !pages.length || !/\[第 \d+ 頁\]/.test(src)) return src.slice(0, 20000);
+    const parts = src.split(/(?=\[第 \d+ 頁\])/);
+    return parts.filter(t => { const m = t.match(/^\[第 (\d+) 頁\]/); return m && pages.includes(+m[1]); }).join('\n').slice(0, 20000);
+  }
+  function sheetContext(it) {
+    const sh = S.cur.sheet; if (!sh || !it) return { text: '', imgs: [] };
+    const stem = it.parent && sh.stems ? sh.stems[it.parent] : null;
+    const pages = [...new Set([...(stem?.pages || []), ...(it.pages || [])])].sort((a, b) => a - b);
+    let text = '';
+    if (stem) text += `\n第 ${it.id} 題屬於第 ${it.parent} 大題，大題的共同敘述（題目條件、表格、數值以這段和原始頁面為準，不要說看不到）：\n${stem.text}`;
+    if (!stem) {
+      /* 舊的題目卷沒有分開存題幹：把同一大題其他子題的題目一起附上，共同條件通常寫在第一個子題裡 */
+      const n = (it.id.match(/^\d+/) || [])[0];
+      const sib = n ? sh.items.filter(x => x !== it && (x.id.match(/^\d+/) || [])[0] === n) : [];
+      if (sib.length) text += `\n同一大題其他子題的題目（共同的條件、表格可能寫在這些裡面，請一併參考，不要說看不到）：\n` + sib.map(x => `第 ${x.id} 題：${x.text}`).join('\n\n').slice(0, 8000);
+    }
+    const src = sh.src || '';
+    const pt = pageText(src, pages);
+    if (pt) text += `\n\n原始題目卷${pages.length ? `第 ${pages.join('、')} 頁` : ''}的文字（從檔案抽出來的，排版可能亂掉，用來核對數字）：\n${pt}`;
+    const mem = S.srcImgs?.[S.cur.id];
+    let imgs = [];
+    if (mem && mem.imgs.length) {
+      if (mem.paged && pages.length) imgs = pages.map(p => mem.imgs[p - 1]).filter(Boolean);
+      else if (mem.imgs.length <= 3) imgs = mem.imgs.slice();
+    }
+    const maxN = S.lim?.images?.maxCount || 0;
+    imgs = imgs.slice(0, maxN);
+    if (imgs.length) text += `\n\n（附上題目卷的原頁 ${imgs.length} 張，表格與圖以原頁為準）`;
+    return { text, imgs };
   }
   async function splitSheet(text, files, pre) {
     if (!pre && (S.busy || !S.sample)) return;
@@ -985,7 +1051,9 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       const r = await S.sample(prompt.slice(0, (S.lim?.maxPromptBytes || 400000) - 2000), { cache: false, signal: S.ctl.signal, modelTier: 'default', ...(pk.imgs.length ? { images: pk.imgs } : {}) });
       const sp = parseSplit(r.text || '');
       if (!sp.items.length) throw { code: 'empty_completion' };
-      S.cur.sheet = { items: sp.items, rules: sp.rules, cur: -1, open: true };
+      const srcText = [text, pk.text].filter(Boolean).join('\n\n');
+      S.cur.sheet = { items: sp.items, rules: sp.rules, stems: sp.stems, src: srcText.slice(0, SRC_TEXT_MAX), cur: -1, open: true };
+      S.srcImgs = { ...(S.srcImgs || {}), [S.cur.id]: { imgs: pk.imgs.slice(), paged: !!pk.paged } };
       S.cur.msgs.push({ r: 'a', c: `@@回答\n看起來是一份有 ${sp.items.length} 題的題目卷，評估放在上面的清單。每題可以換講法，按「開始講」就從那題講起。`, done: true, kind: 'split', auto: true });
       setStatus('');
     } catch (e) {
@@ -1070,6 +1138,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
               const b = await canvasBlob(c, 0.8); if (b) await addImg(b);
             }
           }
+          out.pdfPages = (out.pdfPages || 0) + pages;
           if (doc.numPages > 30) out.notes.push(`${f.name} 只讀了前 30 頁`);
           out.text += `\n\n【${f.name} 的文字】${txt.slice(0, 80000)}`;
           out.notes.push(`${f.name} 附上了頁面圖，公式以圖為準`);
@@ -1080,6 +1149,9 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       }
     }
     if (!S.lim?.images && files.some(f => !isText(f))) out.notes.push('這個帳號不能送圖，只送了文字');
+    const media = files.filter(f => !isText(f));
+    out.paged = media.length > 0 && (media.every(isImg) ? out.imgs.length === media.length : media.length === 1 && isPdf(media[0]) && out.pdfPages === out.imgs.length);
+    if (out.paged && media.every(isImg) && media.length > 1) out.notes.push('圖片依序是第 1、2、3… 頁');
     return out;
   }
 
@@ -1100,8 +1172,8 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     }
     if (d.predown) return send(`請「拆先備」：再往下拆「${d.predown}」這個概念，它又建立在哪些更基本的概念上？`, { kind: 'pre', pid: curItem()?.id, show: `往下拆：${d.predown}` });
     if (d.preask) return setQuote({ label: `問「${d.preask}」`, title: `先備概念「${d.preask}」`, body: '' });
-    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：作業紙上要寫的完整過程，每一步都寫、不跳步；講解另外放。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
-    if (d.copy) { const [mi, si] = d.copy.split(':').map(Number); return copyText(parse(S.cur.msgs[mi].c)[si].body, t); }
+    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：作業紙上要寫的完整過程，每一步都寫、不跳步；講解用 ↳ 行寫在旁邊。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
+    if (d.copy) { const [mi, si] = d.copy.split(':').map(Number); const ps = parse(S.cur.msgs[mi].c)[si]; return copyText(ps.copy ?? ps.body, t); }
     if (d.export) return openExport(+d.export);
     if (d.unsplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; S.cur.sheet = null; return send(text || '請講解附上的題目。', { files, single: true, show: '只有一題，直接講' }); }
     if (d.resplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; return splitSheet(text, files); }
@@ -1224,7 +1296,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       } else if (s.tag === '符號') {
         md += '### 符號\n\n| 符號 | 意思 | 其他寫法 |\n|---|---|---|\n' + symRows(s.body).map(r => `| ${r.sym} | ${r.mean.replace(/\|/g, '\\|')} | ${r.alt || '—'} |`).join('\n') + '\n\n';
       } else if (s.tag === '圖' || s.tag === '互動圖') md += `### ${LABEL[s.tag]}\n\n（圖只在數學講解室頁面裡顯示）\n\n`;
-      else if (s.tag === '作答') md += `### 作答\n\n${s.body}\n\n`;
+      else if (s.tag === '作答') md += `### 作答\n\n` + s.segs.map(g => g.k === 'n' ? g.t.split('\n').map(x => '> 講解（不用抄）：' + x).join('\n') : g.t).join('\n\n') + '\n\n';
       else if (s.tag === '講解') md += `### 講解（不用抄）\n\n${s.body}\n\n`;
       else if (s.tag === '先備') md += `### 先備：${s.title}\n\n${s.body}\n\n`;
       else md += (LABEL[s.tag] ? `### ${LABEL[s.tag]}\n\n` : '') + s.body + '\n\n';
@@ -1332,14 +1404,15 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
   }
 
   /* ================= 問 Claude ================= */
-  async function buildRules(m) {
+  async function buildRules(m, pid) {
     let r = RULES + (MODE_RULES[m] ? '\n\n' + MODE_RULES[m] : '');
     const note = await courseNotation(S.cur.course);
     if (note) r += `\n\n這門課（${courseName(S.cur.course)}）講義的記號習慣如下，推導請用講義的寫法，符號表的「其他寫法」列出一般課本的寫法：\n${note.slice(0, 2500)}`;
     const sh = S.cur.sheet;
     if (sh && sh.items.length) {
-      const it = curItem();
+      const it = (pid != null && sh.items.find(x => x.id === pid)) || curItem();
       r += `\n\n這是一份題目卷，共 ${sh.items.length} 題${it ? `，現在講第 ${it.id} 題，只講這一題` : ''}。`;
+      if (it) r += sheetContext(it).text;
       if (sh.rules?.length) r += `\n作業格式規定：${sh.rules.join('；')}。寫作答時照這些規定。`;
       const prev = sh.items.filter(x => x.done && x.ans && x !== it).slice(-12);
       if (prev.length) r += '\n前面講過的題目和答案（後面的題目可能會用到）：\n' + prev.map(x => `第 ${x.id} 題：${x.ans}`).join('\n');
@@ -1438,7 +1511,8 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     const el = $('m' + (S.cur.msgs.length - 1));
     let raf = 0;
     try {
-      const input = buildInput(await buildRules(md), pid);
+      const input = buildInput(await buildRules(md, pid), pid);
+      if (!pk.imgs.length && pid != null) { const it = S.cur.sheet?.items.find(x => x.id === pid); if (it) pk = { ...pk, imgs: sheetContext(it).imgs }; }
       const r = await S.sample(input, {
         cache: false, signal: S.ctl.signal, modelTier: $('hard').checked ? 'complex' : 'default',
         ...(pk.imgs.length ? { images: pk.imgs } : {}),
@@ -1454,7 +1528,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       cancelAnimationFrame(raf);
       am.pending = false; am.done = true; S.busy = false; busyUI(false);
       const it = S.cur.sheet?.items.find(x => x.id === pid);
-      if (it && !opt.kind) { const ps = parse(am.c), a = ps.find(s => s.tag === '答案'), w = ps.find(s => s.tag === '作答'); const ans = a ? a.body : w ? w.body.split('\n').filter(l => l.trim()).pop() : ''; if (ans) { it.done = true; it.ans = ans.replace(/\s+/g, ' ').slice(0, 300); } }
+      if (it && !opt.kind) { const ps = parse(am.c), a = ps.find(s => s.tag === '答案'), w = ps.find(s => s.tag === '作答'); const ans = a ? a.body : w ? (w.copy || w.body).split('\n').filter(l => l.trim()).pop() : ''; if (ans) { it.done = true; it.ans = ans.replace(/\s+/g, ' ').slice(0, 300); } }
       fillAssistant(el, am, S.cur.msgs.indexOf(am)); renderSheetbar();
       if (am.c.trim()) saveChat();
     }
