@@ -135,6 +135,14 @@ main.empty .col{min-height:100%;display:flex;flex-direction:column;justify-conte
 .txt p{margin:4px 0}
 .txt ul{margin:4px 0;padding-left:1.2em}
 .txt code,.chk code{font-size:13px;background:var(--fill);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.explain{border:.5px solid var(--rule);border-radius:14px;padding:0 14px;margin-top:-4px}
+.explain summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;font-size:14px}
+.explain summary::-webkit-details-marker{display:none}
+.explain summary b{font-weight:600;color:var(--ink)}
+.explain summary span{color:var(--mute);font-size:13px;flex:1}
+.explain summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg);margin:-3px 2px 0;transition:transform .2s}
+.explain[open] summary::after{transform:rotate(-135deg);margin-top:3px}
+.explain>.txt{padding:2px 0 14px;font-size:14.5px;color:var(--ink)}
 .keep{font-family:var(--serif);font-size:16px;line-height:1.6;padding-left:14px;border-left:2px solid var(--ink)}
 .katex{font-size:1.06em}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;margin:8px 0}
@@ -469,14 +477,20 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
 @@答案
 @@步驟 標題 #類型（只寫關鍵推導，2 到 4 步，每步盡量附驗行）
 @@重點（1 到 2 行）`,
-    student: `這一題用「學生答案」模式：寫成學生交作業的版本，讓使用者可以直接抄到作業上。只輸出這些區塊：
+    student: `這一題用「學生答案」模式：使用者要把作答整段照抄到作業紙上，所以「抄的」和「看的」要完全分開。依序只輸出這些區塊：
 @@作答
-可直接寫到作業上的完整解答：關鍵步驟一行一個 $$...$$，需要時在式子前加一句很短的中文說明用了什麼（例如「由連鎖律」「代入 (1)」），最後一行寫出最終答案。不寫背景、符號表、比喻或長篇解釋。數值題照作業規定的位數。若能用數字驗算，在最後加「驗: 左式 == 右式」行（同上規則）。
+只放作業紙上真的會寫的東西，其他一律不放：
+- 從題目給的條件或要用的公式寫起，一行一個式子 $$...$$。每一次代入、每一個中間式、每一次化簡、每一步算術都單獨寫一行，不跳步，一直寫到最終答案。
+- 式子之間只可以用改作業的人期待的短連接詞，放在式子前面同一行或單獨一行，例如「由 Bellman 方程」「代入 (1) 得」「整理得」「解得」「故」。
+- 不可以有括號說明、理由、提示、比喻、「注意」或任何講解；這些全部寫到 @@講解。
+- 數值題照作業規定的位數。最後一行寫出最終答案。不要寫驗算行。
+@@講解
+給使用者自己看、不用抄的部分。每行以「- 」開頭，照作答的順序說明每一步為什麼這樣寫、用了哪條規則，以及出現的符號是什麼意思。
 @@答案
 最終答案，一行。
 @@記住
 一句白話直覺，讓使用者考試時記得這題在做什麼。
-如果前面的對話已經講過這一題，就照講過的方法整理成作答，不要換方法，也不要重講。`
+如果前面的對話已經講過這一題，就照講過的方法整理，不要換方法，也不要重講。`
   };
   const DEFAULT_STEP_Q = '這一步怎麼來的？請把被省略的代數細節一行一行攤開，每個等號都寫理由。';
   const KEEP_HEAD = 2, KEEP_TAIL = 4, MAX_TURN = 8000, SOFT_DOC = 220000;
@@ -523,7 +537,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     return blocks.replace(/\u0000(\d+)\u0000/g, (_, i) => parts[+i]).replace(/<p>(<br>)*<\/p>/g, '');
   }
   const inline = t => rich(t).replace(/<\/?p>/g, '');
-  const TAGS = '題目|背景|為什麼|觀念|符號|作答|答案|步驟|重點|記住|圖|互動圖|回答|先備';
+  const TAGS = '題目|背景|為什麼|觀念|符號|作答|講解|答案|步驟|重點|記住|圖|互動圖|回答|先備';
   function parse(text) {
     const secs = []; let cur = null;
     const re = new RegExp(`^\\s*@@\\s*(${TAGS})\\s*[:：]?\\s*(.*)$`);
@@ -541,10 +555,27 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
         s.checks = [];
         s.body = s.body.split('\n').filter(l => { const c = l.match(/^\s*[-•]?\s*驗\s*[:：]\s*(.+)$/); if (c) { s.checks.push(c[1].trim()); return false; } return true; }).join('\n').trim();
       }
+      if (s.tag === '作答') {
+        /* 作答是要照抄的：整行括號說明（含中文）搬到講解，抄的時候不會混進去 */
+        const moved = [];
+        s.body = s.body.split('\n').filter(l => {
+          const t = l.trim();
+          if (/^[（(][\s\S]*[）)]$/.test(t) && /[\u4e00-\u9fff]{2}/.test(t.replace(/\$[^$]*\$/g, ''))) { moved.push(t.replace(/^[（(]\s*|\s*[）)]$/g, '')); return false; }
+          return true;
+        }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        s.moved = moved;
+      }
     });
+    const w = secs.find(s => s.tag === '作答');
+    if (w && w.moved.length) {
+      const extra = w.moved.map(x => '- ' + x).join('\n');
+      const ex = secs.find(s => s.tag === '講解');
+      if (ex) ex.body = extra + '\n' + ex.body;
+      else secs.splice(secs.indexOf(w) + 1, 0, { tag: '講解', title: '', body: extra });
+    }
     return secs;
   }
-  const LABEL = { 題目: '題目', 背景: '題目背景', 為什麼: '為什麼會用到', 觀念: '核心觀念', 符號: '符號', 答案: '答案', 重點: '重點', 記住: '記住這句', 圖: '圖', 互動圖: '互動圖', 回答: '' };
+  const LABEL = { 題目: '題目', 背景: '題目背景', 為什麼: '為什麼會用到', 觀念: '核心觀念', 符號: '符號', 答案: '答案', 重點: '重點', 記住: '記住這句', 講解: '講解', 圖: '圖', 互動圖: '互動圖', 回答: '' };
   function splitBars(l) {
     const out = []; let cur = '', inM = false;
     for (const ch of l) {
@@ -759,8 +790,11 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
           <div class="txt">${rich(s.body)}</div>${checksHtml(vs)}
           ${done ? `<div class="acts"><button data-ask="${mi}:${si}:${n}">${IC.ask}問這一步</button><button data-pre="${mi}:${si}:${n}">${IC.down}拆先備</button></div>` : ''}</div></section>`;
       } else if (s.tag === '作答') {
-        const vs = done ? stepStatus(s.checks) : { st: 'none', res: [] };
-        h += `<section class="writeup"><div class="hd"><b>作答</b>${badge(vs.st)}<span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${rich(s.body)}</div>${checksHtml(vs)}</section>`;
+        h += `<section class="writeup"><div class="hd"><b>作答</b><span class="sp"></span>${done ? `<button class="tbtn sm" data-copy="${mi}:${si}">${IC.copy}複製</button>` : ''}</div><div class="txt">${rich(s.body)}</div></section>`;
+      } else if (s.tag === '講解') {
+        h += `<details class="explain"><summary><b>講解</b><span>為什麼這樣寫，不用抄</span></summary><div class="txt">${rich(s.body)}</div></details>`;
+      } else if (s.tag === '答案' && secs.some(x => x.tag === '作答')) {
+        /* 作答最後一行就是答案，不重複顯示 */
       } else if (s.tag === '答案') {
         h += `<section class="ansbox"><div class="lbl">答案</div><div class="txt">${rich(s.body)}</div></section>`;
       } else if (s.tag === '符號') {
@@ -1066,7 +1100,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     }
     if (d.predown) return send(`請「拆先備」：再往下拆「${d.predown}」這個概念，它又建立在哪些更基本的概念上？`, { kind: 'pre', pid: curItem()?.id, show: `往下拆：${d.predown}` });
     if (d.preask) return setQuote({ label: `問「${d.preask}」`, title: `先備概念「${d.preask}」`, body: '' });
-    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：可以直接寫在作業上的關鍵步驟和最終答案。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
+    if (d.student) { const m = S.cur.msgs[+d.student]; return send('把這題整理成學生答案：作業紙上要寫的完整過程，每一步都寫、不跳步；講解另外放。', { pid: m.pid, mode: 'student', show: '學生答案' }); }
     if (d.copy) { const [mi, si] = d.copy.split(':').map(Number); return copyText(parse(S.cur.msgs[mi].c)[si].body, t); }
     if (d.export) return openExport(+d.export);
     if (d.unsplit && S.lastIn) { const { text, files } = S.lastIn; S.lastIn = null; S.cur.sheet = null; return send(text || '請講解附上的題目。', { files, single: true, show: '只有一題，直接講' }); }
@@ -1191,6 +1225,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
         md += '### 符號\n\n| 符號 | 意思 | 其他寫法 |\n|---|---|---|\n' + symRows(s.body).map(r => `| ${r.sym} | ${r.mean.replace(/\|/g, '\\|')} | ${r.alt || '—'} |`).join('\n') + '\n\n';
       } else if (s.tag === '圖' || s.tag === '互動圖') md += `### ${LABEL[s.tag]}\n\n（圖只在數學講解室頁面裡顯示）\n\n`;
       else if (s.tag === '作答') md += `### 作答\n\n${s.body}\n\n`;
+      else if (s.tag === '講解') md += `### 講解（不用抄）\n\n${s.body}\n\n`;
       else if (s.tag === '先備') md += `### 先備：${s.title}\n\n${s.body}\n\n`;
       else md += (LABEL[s.tag] ? `### ${LABEL[s.tag]}\n\n` : '') + s.body + '\n\n';
     });
@@ -1405,7 +1440,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
     try {
       const input = buildInput(await buildRules(md), pid);
       const r = await S.sample(input, {
-        cache: false, signal: S.ctl.signal, modelTier: $('hard').checked ? 'complex' : md === 'student' ? 'quick' : 'default',
+        cache: false, signal: S.ctl.signal, modelTier: $('hard').checked ? 'complex' : 'default',
         ...(pk.imgs.length ? { images: pk.imgs } : {}),
         onText: ({ text }) => { am.c = text; if (!raf) raf = requestAnimationFrame(() => { raf = 0; const stick = nearBottom(); fillAssistant(el, am, S.cur.msgs.indexOf(am)); if (stick) toBottom(); }); }
       });
@@ -1419,7 +1454,7 @@ select.pill{-webkit-appearance:none;appearance:none;min-height:34px;padding:0 28
       cancelAnimationFrame(raf);
       am.pending = false; am.done = true; S.busy = false; busyUI(false);
       const it = S.cur.sheet?.items.find(x => x.id === pid);
-      if (it && !opt.kind) { const a = parse(am.c).find(s => s.tag === '答案'); if (a) { it.done = true; it.ans = a.body.replace(/\s+/g, ' ').slice(0, 300); } }
+      if (it && !opt.kind) { const ps = parse(am.c), a = ps.find(s => s.tag === '答案'), w = ps.find(s => s.tag === '作答'); const ans = a ? a.body : w ? w.body.split('\n').filter(l => l.trim()).pop() : ''; if (ans) { it.done = true; it.ans = ans.replace(/\s+/g, ' ').slice(0, 300); } }
       fillAssistant(el, am, S.cur.msgs.indexOf(am)); renderSheetbar();
       if (am.c.trim()) saveChat();
     }
